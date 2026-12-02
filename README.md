@@ -54,7 +54,7 @@ Create `client/.env.local`:
 API_URL=http://localhost:8000
 ```
 
-Next.js proxies browser requests on `/api` to Express at `API_URL`, so the browser receives Express's session cookie on the frontend hostname. The existing `NEXT_PUBLIC_API_URL` also works as a fallback. Set `API_URL` for both the Next.js build and runtime, and set Express's `FRONT_END_URL` to the exact browser-facing origin. Production requires HTTPS for the session cookie. Keep local environment files out of Git.
+Locally, Next.js proxies browser requests on `/api` to Express at `API_URL`, so the browser receives Express's session cookie on the frontend hostname. The existing `NEXT_PUBLIC_API_URL` also works as a fallback. Set Express's `FRONT_END_URL` to the exact browser-facing origin. Keep local environment files out of Git.
 
 ### 3. Set up Supabase
 
@@ -75,6 +75,16 @@ npm --prefix client run dev
 ```
 
 Open Adaptyn locally. Keep Docker running while using PDF preview or export. The Express server invokes the LaTeX container during PDF generation.
+
+## Vercel Services deployment
+
+Import the repository root with the Services preset and enable automatic exposure of Vercel system environment variables. The root `vercel.json` sends `/api/*` directly to Express. In Vercel Production and Preview, Next.js skips its local API proxy and both services use the secure `__Host-adaptyn-session` cookie.
+
+- Set `API_URL` for Next.js to the canonical HTTPS origin of the combined project. Dashboard middleware uses it for server-side session verification.
+- Set `FRONT_END_URL` for Express to the same origin. Express checks the browser's Origin header on write requests.
+- Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Express to the production Supabase project's URL and publishable key. If email confirmation is enabled, set the Supabase Auth Site URL to the production frontend origin.
+
+Use the origin without an `/api` suffix or a trailing slash. Authenticated previews need their own matching origin and a session endpoint reachable by server-side requests through any enabled deployment protection. Hosted PDF preview and export require replacing the current Docker invocation with a call to the hosted PDF service.
 
 ## Architecture
 

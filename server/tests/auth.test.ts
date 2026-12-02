@@ -175,3 +175,42 @@ describe("dashboard session and logout", () => {
     expect(mockSupabase.auth.admin.signOut).not.toHaveBeenCalled();
   });
 });
+
+it("sets, verifies, and clears the production cookie while enforcing the configured origin", async () => {
+  const origin = "https://adaptyn.example.test";
+  const env = jest.replaceProperty(process, "env", {
+    ...process.env,
+    VERCEL_ENV: "production",
+    FRONT_END_URL: origin,
+  });
+  let hostedApp!: typeof app;
+  try {
+    jest.isolateModules(() => {
+      hostedApp = (require("../src/app") as { default: typeof app }).default;
+    });
+  } finally {
+    env.restore();
+  }
+  const credentials = { email: "a@example.com", password: "test-password" };
+
+  await request(hostedApp).post("/api/auth/login").set("Origin", "https://other.example.test")
+    .send(credentials).expect(403);
+  expect(mockSupabase.auth.signInWithPassword).not.toHaveBeenCalled();
+
+  const login = await request(hostedApp).post("/api/auth/login").set("Origin", origin)
+    .send(credentials).expect(204);
+  expect(login.headers["access-control-allow-origin"]).toBe(origin);
+  expect(login.headers["access-control-allow-credentials"]).toBe("true");
+  expect(login.headers["set-cookie"]).toEqual([
+    expect.stringMatching(/^__Host-adaptyn-session=token-user-a; Max-Age=900; Path=\/; Expires=.*; HttpOnly; Secure; SameSite=Lax$/),
+  ]);
+
+  const cookie = "__Host-adaptyn-session=token-user-a";
+  await request(hostedApp).get("/api/auth/session").set("Cookie", cookie).expect(204);
+  const logout = await request(hostedApp).post("/api/auth/logout").set("Origin", origin)
+    .set("Cookie", cookie).expect(303);
+  expect(logout.headers.location).toBe("/login");
+  expect(logout.headers["set-cookie"]).toEqual([
+    expect.stringMatching(/^__Host-adaptyn-session=; Path=\/; Expires=Thu, 01 Jan 1970.*; HttpOnly; Secure; SameSite=Lax$/),
+  ]);
+});
