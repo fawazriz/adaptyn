@@ -2,7 +2,7 @@
 
 import { useState, type MouseEventHandler, type ReactNode } from "react"
 import { Instrument_Serif } from "next/font/google"
-import { Sidebar } from "@/components/dashboard/Sidebar"
+import { Sidebar } from "@/components/layout/Sidebar"
 import dashboard from "@/components/dashboard/dashboard.module.css"
 import styles from "./resumes.module.css"
 

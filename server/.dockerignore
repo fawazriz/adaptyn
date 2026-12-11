@@ -1,3 +1,4 @@
+# Keep local dependencies, secrets, and Git files out of the build context.
 node_modules
 .env
 .git

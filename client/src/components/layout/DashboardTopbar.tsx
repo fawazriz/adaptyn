@@ -18,10 +18,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ThemeToggle } from "@/components/shared/ThemeToggle"
+import { ThemeToggle } from "./ThemeToggle"
 import { useState, useEffect } from "react"
 import { fetchProfile, intiialsFromProfile } from "@/lib/profile"
-import { Profile } from "./types"
+import { Profile } from "@/components/dashboard/types"
 
 
 interface Props {

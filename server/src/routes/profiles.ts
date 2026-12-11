@@ -3,6 +3,7 @@ import { getMyProfile, updateMyProfile, deleteMyProfile } from "../controllers/p
 
 const profilesRouter = Router();
 
+// Connect profile URLs to their handlers.
 profilesRouter.get("/", getMyProfile);
 profilesRouter.put("/", updateMyProfile);
 profilesRouter.delete("/", deleteMyProfile);

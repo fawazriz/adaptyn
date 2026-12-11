@@ -1,4 +1,4 @@
-import styles from "@/app/landing.module.css"
+import styles from "../landing.module.css"
 
 const steps = [
   {

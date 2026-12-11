@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { createSupabaseClient } from "../db/supabase-client";
 import { sessionCookieName, sessionCookieOptions } from "../lib/session-cookie";
 
+// Create a Supabase account with the submitted details.
 export async function register(
     req: Request<Record<string, never>, unknown, { email: string; password: string; fullName: string }>,
     res: Response
@@ -30,6 +31,7 @@ export async function register(
     res.status(201).json({ message: "User registered successfully" });
 }
 
+// Check the credentials and set the session cookie.
 export async function login(
     req: Request<Record<string, never>, unknown, { email: string; password: string }>,
     res: Response
@@ -46,6 +48,7 @@ export async function login(
         return res.status(401).json({ error: error?.message ?? "Login failed" });
     }
 
+    // Limit the cookie to the token's remaining lifetime or one hour.
     const { access_token, expires_at, expires_in } = data.session;
     const remainingSeconds = expires_at === undefined ? expires_in : expires_at - Date.now() / 1000;
     const maxAge = Math.floor(Math.max(0, Math.min(3600, remainingSeconds))) * 1000;
@@ -53,6 +56,7 @@ export async function login(
     return res.status(204).end();
 }
 
+// Clear the session cookie and try to sign out of Supabase.
 export async function logout(req: Request, res: Response) {
     const token = req.cookies[sessionCookieName];
     res.clearCookie(sessionCookieName, sessionCookieOptions);

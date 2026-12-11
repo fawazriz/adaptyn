@@ -1,6 +1,7 @@
 import request from "supertest";
 import { app, asUser, database, mockCreateSupabaseClient, mockSupabase } from "./test-utils";
 
+// List the routes covered by the missing and invalid cookie checks.
 const protectedEndpoints = [
   ["get", "/api/applications"], ["get", "/api/applications/a-1"],
   ["get", "/api/applications/category/engineering"], ["post", "/api/applications"],
@@ -85,6 +86,7 @@ describe("authentication middleware", () => {
   });
 });
 
+// Check signup validation and the data sent to Supabase.
 describe("registration", () => {
   it("forwards credentials and full name metadata and confirms registration", async () => {
     const response = await request(app).post("/api/auth/register")
@@ -115,6 +117,7 @@ describe("registration", () => {
   });
 });
 
+// Check the session cookie and failed login responses.
 describe("login", () => {
   it("sets a private, HTTP-only cookie without returning a token in the body", async () => {
     const body = { email: "a@example.com", password: "secret123" };
@@ -153,6 +156,7 @@ describe("login", () => {
   });
 });
 
+// Check session validation, sign-out, and request origin handling.
 describe("dashboard session and logout", () => {
   it("validates the dashboard session before issuing a success response", async () => {
     await request(app).get("/api/auth/session").set(asUser("forged")).expect(401);

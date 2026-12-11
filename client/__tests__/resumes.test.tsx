@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import ResumesPage from "../src/app/dashboard/resumes/page"
-import { ResumeEditorShell } from "@/components/resumes/editor/ResumeEditorShell"
+import { ResumeEditorShell } from "@/app/dashboard/resumes/[id]/_components/ResumeEditorShell"
 import { blankResume, prepareResumePdf, readResume, resumeForSubmission } from "@/components/resumes/editor/resume-data"
 
 const mockPush = jest.fn()

@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils"
 import { Separator } from "@/components/ui/separator"
 import { useState, useEffect } from "react"
 import { fetchProfile, intiialsFromProfile } from "@/lib/profile"
-import { Profile } from "./types"
-import styles from "./dashboard.module.css"
+import { Profile } from "@/components/dashboard/types"
+import styles from "@/components/dashboard/dashboard.module.css"
 
 
 const DASHBOARD_ITEMS = [

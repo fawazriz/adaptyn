@@ -1,3 +1,4 @@
+-- Store profile information for each Supabase user.
 CREATE TABLE profiles (
   id UUID REFERENCES auth.users(id) PRIMARY KEY,
   email VARCHAR NOT NULL UNIQUE,

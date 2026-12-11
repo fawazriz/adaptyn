@@ -1,7 +1,7 @@
 import { IconPlus } from "@tabler/icons-react"
 import { ApplicationCard } from "./ApplicationCard"
-import type { Application, ApplicationStatus } from "./types"
-import styles from "./dashboard.module.css"
+import type { Application, ApplicationStatus } from "@/components/dashboard/types"
+import styles from "@/components/dashboard/dashboard.module.css"
 
 export interface ColumnConfig {
   id: ApplicationStatus

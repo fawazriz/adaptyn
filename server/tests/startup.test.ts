@@ -3,6 +3,7 @@ const mockListen = jest.fn((_port: string | number, callback: () => void) => cal
 jest.mock("../src/app", () => ({ __esModule: true, default: { listen: mockListen } }));
 const originalPort = process.env.PORT;
 
+// Restore the original port and mocks after each test.
 afterEach(() => {
   if (originalPort === undefined) delete process.env.PORT;
   else process.env.PORT = originalPort;

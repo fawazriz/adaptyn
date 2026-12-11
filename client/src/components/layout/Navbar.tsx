@@ -20,7 +20,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { Separator } from "@/components/ui/separator"
-import { ThemeToggle } from "@/components/shared/ThemeToggle"
+import { ThemeToggle } from "./ThemeToggle"
 import {
   IconLayoutKanban,
   IconFileText,

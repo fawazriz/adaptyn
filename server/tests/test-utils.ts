@@ -28,6 +28,7 @@ const users: Record<string, Row> = {
   "token-user-b": { id: "user-b", email: "b@example.com" },
 };
 
+// Store fake database rows in memory for the tests.
 export const database: Record<TableName, Row[]> = {
   applications: [],
   profiles: [],
@@ -150,10 +151,12 @@ jest.doMock("../src/db/supabase-client", () => ({
 }));
 export const app = require("../src/app").default as Express;
 
+// Build a request cookie for a fake signed-in user.
 export function asUser(token = "token-user-a") {
   return { Cookie: `adaptyn-session=${token}` };
 }
 
+// Reset the fake database and mocks before every test.
 beforeEach(() => {
   database.applications = [];
   database.profiles = [];

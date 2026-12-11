@@ -1,3 +1,4 @@
+# Set up the shared Node image and install dependencies.
 FROM node:24.22.1 AS base
 
 WORKDIR /app
@@ -8,9 +9,11 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 
 EXPOSE 8000
 
+# Start the development server with file watching.
 FROM base AS development
 CMD ["npm", "run", "dev"]
 
+# Build and run the compiled server for production.
 FROM base AS production
 RUN npm run build
 CMD ["npm", "run", "start"]

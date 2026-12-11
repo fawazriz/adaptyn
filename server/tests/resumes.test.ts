@@ -4,6 +4,7 @@ import { app, asUser, database, databaseErrors, mockSupabase } from "./test-util
 const ownResume = { id: "r-a", user_id: "user-a", name: "Engineering", content: { skills: ["TypeScript"] } };
 const otherResume = { id: "r-b", user_id: "user-b", name: "Private", content: { skills: ["SQL"] } };
 
+// Check resume routes with records owned by two users.
 describe("resume database API", () => {
   it("creates and persists resume content with the authenticated owner", async () => {
     const body = {
@@ -119,6 +120,7 @@ describe("resume database API", () => {
   });
 
   it.each([
+    // Simulate a database failure for each route.
     ["get", "/api/resumes", "select", 500, "Database unavailable"],
     ["get", "/api/resumes/r-a", "select", 404, "Application not found"],
     ["post", "/api/resumes", "insert", 400, "Database unavailable"],

@@ -1,3 +1,4 @@
+-- Store job applications and their allowed statuses and sources.
 CREATE TABLE applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
