@@ -5,9 +5,9 @@ import { useRef, useState, type FormEvent } from "react"
 import { IconPlus } from "@tabler/icons-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { createResume, resumePath } from "@/lib/resume"
-import { blankResume, resumeTemplate } from "./editor/resume-data"
-import { ResumeTemplate } from "./ResumeTemplate"
-import styles from "./resumes.module.css"
+import { blankResume, resumeTemplate } from "@/components/resumes/editor/resume-data"
+import { ResumeTemplate } from "@/components/resumes/ResumeTemplate"
+import styles from "@/components/resumes/resumes.module.css"
 
 export function CreateResumeDialog({ label = "New resume" }: { label?: string }) {
   const router = useRouter()

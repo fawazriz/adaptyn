@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Instrument_Serif } from "next/font/google"
-import { Sidebar } from "@/components/dashboard/Sidebar"
+import { Sidebar } from "@/components/layout/Sidebar"
 import { ApplicationBoard } from "@/components/dashboard/ApplicationBoard"
 import type { ApplicationStatus } from "@/components/dashboard/types"
 import styles from "@/components/dashboard/dashboard.module.css"

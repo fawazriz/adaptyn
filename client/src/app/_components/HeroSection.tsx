@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { IconArrowRight, IconListDetails } from "@tabler/icons-react"
-import styles from "@/app/landing.module.css"
+import styles from "../landing.module.css"
 
 const applications = [
   { role: "Frontend Engineer", company: "Figma", location: "New York, NY", stage: "Interview", tone: "warning", action: "Prepare portfolio" },

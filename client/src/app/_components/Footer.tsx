@@ -1,6 +1,6 @@
 import Link from "next/link"
-import { LandingBrand } from "@/components/sections/LandingNavigation"
-import styles from "@/app/landing.module.css"
+import { LandingBrand } from "@/components/layout/LandingBrand"
+import styles from "../landing.module.css"
 
 export function Footer() {
   return (

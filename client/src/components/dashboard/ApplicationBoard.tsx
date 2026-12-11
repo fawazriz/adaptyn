@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { IconLayoutKanban, IconListDetails, IconPlus } from "@tabler/icons-react"
-import { ApplicationList } from "./ApplicationList"
-import { DashboardOverview } from "./DashboardOverview"
+import { ApplicationList } from "@/app/dashboard/applications/_components/ApplicationList"
+import { DashboardOverview } from "@/app/dashboard/_components/DashboardOverview"
 import styles from "./dashboard.module.css"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { ApplicationColumn, type ColumnConfig } from "./ApplicationColumn"
+import { ApplicationColumn, type ColumnConfig } from "@/app/dashboard/applications/_components/ApplicationColumn"
 import type { Application, ApplicationStatus, WorkType } from "./types"
 
 const COLUMNS: ColumnConfig[] = [

@@ -1,7 +1,7 @@
 import { IconArrowRight, IconCalendar, IconPlus } from "@tabler/icons-react"
 import Link from "next/link"
-import type { Application, ApplicationStatus } from "./types"
-import styles from "./dashboard.module.css"
+import type { Application, ApplicationStatus } from "@/components/dashboard/types"
+import styles from "@/components/dashboard/dashboard.module.css"
 
 const pipeline: { status: ApplicationStatus; label: string; active?: boolean }[] = [
   { status: "saved", label: "Saved", active: true },

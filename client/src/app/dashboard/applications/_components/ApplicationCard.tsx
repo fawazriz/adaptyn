@@ -29,8 +29,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import type { Application, ApplicationStatus } from "./types"
-import styles from "./dashboard.module.css"
+import type { Application, ApplicationStatus } from "@/components/dashboard/types"
+import styles from "@/components/dashboard/dashboard.module.css"
 
 const STATUS_ORDER: ApplicationStatus[] = [
   "saved",

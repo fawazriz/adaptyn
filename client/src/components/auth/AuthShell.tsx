@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Instrument_Serif } from "next/font/google"
-import { LandingBrand } from "@/components/sections/LandingNavigation"
+import { LandingBrand } from "@/components/layout/LandingBrand"
 import styles from "./auth.module.css"
 
 const instrumentSerif = Instrument_Serif({

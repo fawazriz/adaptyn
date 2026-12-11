@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { IconSearch } from "@tabler/icons-react"
 import type { ColumnConfig } from "./ApplicationColumn"
-import type { Application, ApplicationStatus } from "./types"
-import styles from "./dashboard.module.css"
+import type { Application, ApplicationStatus } from "@/components/dashboard/types"
+import styles from "@/components/dashboard/dashboard.module.css"
 
 const suggestions: Partial<Record<ApplicationStatus, string>> = {
   saved: "Review job posting",

@@ -6,8 +6,8 @@ import { IconDots, IconFileText, IconSearch } from "@tabler/icons-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { resumePath, type ResumeApiRow } from "@/lib/resume"
 import type { LinkedApplication } from "./ResumeDetailPanel"
-import { resumeDate, resumeTemplate } from "./editor/resume-data"
-import styles from "./resumes.module.css"
+import { resumeDate, resumeTemplate } from "@/components/resumes/editor/resume-data"
+import styles from "@/components/resumes/resumes.module.css"
 
 export type ResumeAction = "preview" | "duplicate" | "rename" | "delete" | "details" | "archive"
 

@@ -1,6 +1,6 @@
 import type { ResumeApiRow } from "@/lib/resume"
-import { resumeDate, resumeTemplate } from "./editor/resume-data"
-import styles from "./resumes.module.css"
+import { resumeDate, resumeTemplate } from "@/components/resumes/editor/resume-data"
+import styles from "@/components/resumes/resumes.module.css"
 
 export type LinkedApplication = { id: string; company: string; role: string; resume_version_id?: string | null }
 

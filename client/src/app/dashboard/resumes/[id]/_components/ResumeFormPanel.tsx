@@ -1,12 +1,12 @@
 "use client"
 
-import type { ResumeData, ResumeHeader } from "./types"
+import type { ResumeData, ResumeHeader } from "@/components/resumes/editor/types"
 import { Input } from "@/components/ui/input"
 import { EducationEditor } from "./EducationEditor"
 import { ExperienceEditor } from "./ExperienceEditor"
 import { ProjectsEditor } from "./ProjectsEditor"
 import { SkillsEditor } from "./SkillsEditor"
-import styles from "../resumes.module.css"
+import styles from "@/components/resumes/resumes.module.css"
 
 const contactFields: { name: keyof ResumeHeader; label: string; type?: string; autoComplete?: string }[] = [
   { name: "fullName", label: "Full name", autoComplete: "name" },

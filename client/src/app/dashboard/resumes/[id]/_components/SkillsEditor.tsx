@@ -1,10 +1,10 @@
 "use client"
 
-import type { Skills } from "./types"
+import type { Skills } from "@/components/resumes/editor/types"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { IconTrash } from "@tabler/icons-react"
-import styles from "../resumes.module.css"
+import styles from "@/components/resumes/resumes.module.css"
 
 const categories = [
   { key: "languages", label: "Languages" },

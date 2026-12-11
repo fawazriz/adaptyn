@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { IconCheck, IconFileText, IconX } from "@tabler/icons-react"
-import styles from "@/app/landing.module.css"
+import styles from "../landing.module.css"
 
 type Decision = "accepted" | "rejected" | null
 

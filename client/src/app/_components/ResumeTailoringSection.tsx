@@ -1,5 +1,5 @@
 import { TailoringPreview } from "./TailoringPreview"
-import styles from "@/app/landing.module.css"
+import styles from "../landing.module.css"
 
 export function ResumeTailoringSection() {
   return (
