@@ -1,3 +1,4 @@
+// Describe the resume fields used by the template.
 type ResumeData = {
   id: string;
 
@@ -67,6 +68,7 @@ const latexEscapes: Record<string, string> = {
   "^": "\\textasciicircum{}",
 };
 
+// Escape characters that LaTeX treats as commands or symbols.
 function escapeLatex(value: unknown = ""): string {
   const text = Array.isArray(value)
     ? value.join(", ")
@@ -77,6 +79,7 @@ function escapeLatex(value: unknown = ""): string {
   return text.replace(/[\\&%$#_{}~^]/g, (character) => latexEscapes[character]);
 }
 
+// Turn email addresses and web URLs into link destinations.
 function linkDestination(value: string, email: boolean) {
   if (/[{}\\\s]/.test(value)) return;
   try {
@@ -93,6 +96,7 @@ function linkDestination(value: string, email: boolean) {
   }
 }
 
+// Show underlined text even when a link destination is invalid.
 function href(value: string | undefined, email = false) {
   const label = value?.trim();
   if (!label) return "";
@@ -102,6 +106,7 @@ function href(value: string | undefined, email = false) {
   return destination ? `\\href{${destination}}{${text}}` : text;
 }
 
+// Convert double-asterisk text to bold LaTeX.
 function renderBulletText(bullet: string) {
   let rendered = "";
   let cursor = 0;
@@ -116,6 +121,7 @@ function renderBulletText(bullet: string) {
   return rendered + escapeLatex(bullet.slice(cursor));
 }
 
+// Skip blank bullets and format the rest as a list.
 function renderBulletList(bullets: string[] = []) {
   const items = bullets
     .filter((bullet) => bullet.trim())
@@ -124,6 +130,7 @@ function renderBulletList(bullets: string[] = []) {
   return ["\\resumeItemListStart", ...items, "\\resumeItemListEnd"].join("\n");
 }
 
+// Turn resume data into a complete LaTeX document.
 export function generateResumeLatex(resume: ResumeData): string {
   const { header, skills } = resume;
   const name = header.fullName?.trim();
@@ -134,6 +141,7 @@ export function generateResumeLatex(resume: ResumeData): string {
     href(header.githubOrPortfolio),
   ].filter(Boolean).join(" $|$ ");
 
+  // Build one line for each skill category with entries.
   const skillLines = ([
     ["Languages", skills?.languages],
     ["Frameworks", skills?.frameworks],
@@ -145,6 +153,7 @@ export function generateResumeLatex(resume: ResumeData): string {
     return items?.length ? [`\\textbf{${label}:} ${escapeLatex(items)}`] : [];
   });
 
+  // Skip blank education, experience, and project entries.
   const education = (resume.education ?? []).filter(({ degree, school, location, graduationDate, coursework }) =>
     [degree, school, location, graduationDate, coursework].some((value) => value?.trim()),
   );
@@ -155,6 +164,7 @@ export function generateResumeLatex(resume: ResumeData): string {
     [projectName, techStack, dates, ...(bullets ?? [])].some((value) => value?.trim()),
   );
 
+  // Fill in the LaTeX template with the prepared resume sections.
   return `
 \\documentclass[letterpaper,11pt]{article}
 

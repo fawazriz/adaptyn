@@ -2,6 +2,7 @@
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 
+// List the signed-in user's resumes.
 export async function getAllResumes(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { data, error } = await supabase
@@ -16,6 +17,7 @@ export async function getAllResumes(req: Request, res: Response) {
     res.status(200).json(data);
 }
 
+// Find one of the user's resumes by ID.
 export async function getResumeById(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
@@ -34,6 +36,7 @@ export async function getResumeById(req: Request, res: Response) {
     res.status(200).json(data);
 }
 
+// Save a new resume for the signed-in user.
 export async function createResume(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const {
@@ -74,6 +77,7 @@ export async function createResume(req: Request, res: Response) {
     return res.status(201).json(data);
 }
 
+// Update a resume owned by the signed-in user.
 export async function updateResume(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
@@ -86,6 +90,7 @@ export async function updateResume(req: Request, res: Response) {
         status,
     } = req.body;
 
+    // Build the update from fields that have a value.
     const updates: Record<string, unknown> = {};
     if (name) updates.name = name;
     if (target_role) updates.target_role = target_role;
@@ -115,6 +120,7 @@ export async function updateResume(req: Request, res: Response) {
 
 }
 
+// Delete a resume owned by the signed-in user.
 export async function deleteResume(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
@@ -134,6 +140,7 @@ import fs from "fs/promises"
 import path from "path"
 
 // Temporary: compilation is excluded along with src/lib/latex until its separate test work.
+// Look up an owned resume and send it back as a PDF.
 /* istanbul ignore next */
 export async function compileResume(req: Request, res: Response) {
     try {
@@ -152,6 +159,7 @@ export async function compileResume(req: Request, res: Response) {
             return res.status(404).json({ error: "Resume not found" });
         }
 
+        // Use the submitted draft when provided, or fall back to saved content.
         const contentToCompile = req.body.content ?? resume.content
         const latexSource = generateResumeLatex(contentToCompile);
 
@@ -162,6 +170,7 @@ export async function compileResume(req: Request, res: Response) {
         console.log("Generated PDF path:", pdfPath);
 
         return res.sendFile(pdfPath, async (err) => {
+            // Clean up the temporary files after sending the PDF.
             const buildDir = path.dirname(pdfPath);
 
             try {

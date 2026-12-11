@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 
+// Look up the signed-in user's profile.
 export async function getMyProfile(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const id = user.id;
@@ -18,6 +19,7 @@ export async function getMyProfile(req: Request, res: Response) {
     return res.status(200).json(data);
 }
 
+// Update the supplied fields on the user's profile.
 export async function updateMyProfile(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const id = user.id;
@@ -47,6 +49,7 @@ export async function updateMyProfile(req: Request, res: Response) {
     return res.status(200).json(data);
 }
 
+// Delete the signed-in user's profile.
 export async function deleteMyProfile(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const id = user.id;

@@ -4,6 +4,7 @@ import { app, asUser, database, databaseErrors } from "./test-utils";
 const ownProfile = { id: "user-a", name: "User A", headline: "Engineer", location: "Toronto", bio: "Hello" };
 const otherProfile = { id: "user-b", name: "User B" };
 
+// Check profile reads, updates, and deletes for the signed-in user.
 describe("profiles", () => {
   it("retrieves only the authenticated user's profile", async () => {
     database.profiles.push({ ...ownProfile }, { ...otherProfile });

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 
+// List the signed-in user's applications.
 export async function getAllApplications(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { data, error } = await supabase
@@ -15,6 +16,7 @@ export async function getAllApplications(req: Request, res: Response) {
     res.status(200).json(data);
 }
 
+// Find one of the user's applications by ID.
 export async function getApplicationById(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
@@ -33,6 +35,7 @@ export async function getApplicationById(req: Request, res: Response) {
     res.status(200).json(data);
 }
 
+// List the user's applications in the requested category.
 export async function getApplicationByCategory(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { category } = req.params;
@@ -50,6 +53,7 @@ export async function getApplicationByCategory(req: Request, res: Response) {
     res.status(200).json(data);
 }
 
+// Create an application for the signed-in user.
 export async function createApplication(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const {
@@ -72,6 +76,7 @@ export async function createApplication(req: Request, res: Response) {
         });
     }
 
+    // Fill in defaults for missing application fields.
     const application = {
         user_id: user.id,
         company,
@@ -100,6 +105,7 @@ export async function createApplication(req: Request, res: Response) {
     return res.status(201).json(data);
 }
 
+// Update an application owned by the signed-in user.
 export async function updateApplication(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
@@ -111,6 +117,7 @@ export async function updateApplication(req: Request, res: Response) {
         applied_date,
     } = req.body;
 
+    // Build the update from fields that have a value.
     const updates: Record<string, unknown> = {};
     if (company) updates.company = company;
     if (role) updates.role = role;
@@ -139,6 +146,7 @@ export async function updateApplication(req: Request, res: Response) {
 
 }
 
+// Delete an application owned by the signed-in user.
 export async function deleteApplication(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;

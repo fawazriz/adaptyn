@@ -4,6 +4,7 @@ import { app, asUser, database, databaseErrors, mockSupabase } from "./test-util
 const ownApplication = { id: "a-1", user_id: "user-a", company: "Acme", role: "Engineer", status: "saved" };
 const otherApplication = { id: "b-1", user_id: "user-b", company: "Other", role: "Engineer", status: "saved" };
 
+// Check application routes with data owned by two users.
 describe("job applications", () => {
   it("creates an application with defaults and uses the authenticated owner", async () => {
     const response = await request(app).post("/api/applications").set(asUser())
@@ -132,6 +133,7 @@ describe("job applications", () => {
   });
 
   it.each([
+    // Simulate a database failure for each route.
     ["get", "/api/applications", "select", 500, "Database unavailable"],
     ["get", "/api/applications/a-1", "select", 404, "Application not found"],
     ["get", "/api/applications/category/engineering", "select", 500, "Database unavailable"],

@@ -1,5 +1,6 @@
 import { generateResumeLatex } from "../src/lib/latex/generateResumeLatex";
 
+// Use a sample resume to check the generated LaTeX.
 const fixture: Parameters<typeof generateResumeLatex>[0] = {
   id: "audit",
   header: {

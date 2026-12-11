@@ -10,6 +10,7 @@ jest.mock("dotenv", () => ({ __esModule: true, default: { config: jest.fn() } })
 
 const originalEnvironment = { ...process.env };
 
+// Start each test with no Supabase settings.
 beforeEach(() => {
   jest.clearAllMocks();
   delete process.env.NEXT_PUBLIC_SUPABASE_URL;

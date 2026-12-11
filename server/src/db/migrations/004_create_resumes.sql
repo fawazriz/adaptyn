@@ -1,3 +1,4 @@
+-- Store each user's resume data and optional PDF details.
 CREATE TABLE resumes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
