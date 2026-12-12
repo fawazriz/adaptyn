@@ -215,7 +215,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
           {app.note && (
             <div className="pt-3 border-t border-border">
               <p className="text-[11px] text-muted-foreground mb-1">Notes</p>
-              <p className="text-xs text-foreground leading-relaxed">{app.note}</p>
+              <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap wrap-anywhere">{app.note}</p>
             </div>
           )}
 

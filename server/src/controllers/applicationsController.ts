@@ -98,6 +98,9 @@ export async function createApplication(req: Request, res: Response) {
     if (!isOptionalString(location)) {
         return res.status(400).json({ error: "Location must be a string or null" });
     }
+    if (!isOptionalString(notes)) {
+        return res.status(400).json({ error: "Notes must be a string or null" });
+    }
 
     // Fill in defaults for missing application fields.
     const application = {
@@ -114,7 +117,7 @@ export async function createApplication(req: Request, res: Response) {
         work_type: work_type ?? null,
         source: source || "other",
         resume_version_id: resume_version_id || null,
-        notes: notes || null,
+        notes: notes?.trim() ? notes : null,
     };
 
     const { data, error } = await supabase
@@ -143,6 +146,7 @@ export async function updateApplication(req: Request, res: Response) {
         applied_date,
         location,
         work_type,
+        notes,
     } = req.body;
 
     if (!isOptionalString(reference_number)) {
@@ -153,6 +157,9 @@ export async function updateApplication(req: Request, res: Response) {
     }
     if (!isOptionalString(location)) {
         return res.status(400).json({ error: "Location must be a string or null" });
+    }
+    if (!isOptionalString(notes)) {
+        return res.status(400).json({ error: "Notes must be a string or null" });
     }
 
     // Build the update from supplied fields.
@@ -165,6 +172,7 @@ export async function updateApplication(req: Request, res: Response) {
     if (reference_number !== undefined) updates.reference_number = reference_number?.trim() || null;
     if (location !== undefined) updates.location = location?.trim() || null;
     if (work_type !== undefined) updates.work_type = work_type;
+    if (notes !== undefined) updates.notes = notes?.trim() ? notes : null;
 
 
     const { data, error } = await supabase

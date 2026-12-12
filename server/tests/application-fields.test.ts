@@ -44,3 +44,30 @@ describe("application location", () => {
     expect(database.applications).toEqual([]);
   });
 });
+
+describe("application notes", () => {
+  it.each([null, "", " \n "])("preserves multiline notes and clears them with %j", async (cleared) => {
+    const notes = "Recruiter call\n\n  Prepare examples";
+    const created = await callApplication(createApplication, { company: "Acme", role: "Engineer", notes });
+    expect(created).toMatchObject({ status: 201, body: { notes } });
+    const id = created.body.id;
+    expect((await callApplication(getApplicationById, {}, id)).body.notes).toBe(notes);
+    expect((await callApplication(updateApplication, { status: "interview" }, id)).body.notes).toBe(notes);
+
+    const editedNotes = "Follow up\nSend portfolio";
+    expect(await callApplication(updateApplication, { notes: editedNotes }, id))
+      .toMatchObject({ status: 200, body: { notes: editedNotes } });
+    expect((await callApplication(getApplicationById, {}, id)).body.notes).toBe(editedNotes);
+    expect(await callApplication(updateApplication, { notes: cleared }, id))
+      .toMatchObject({ status: 200, body: { notes: null } });
+    expect((await callApplication(getApplicationById, {}, id)).body.notes).toBeNull();
+  });
+
+  it("rejects non-string notes without querying the database", async () => {
+    expect(await callApplication(createApplication, { company: "Acme", role: "Engineer", notes: false }))
+      .toMatchObject({ status: 400, body: { error: "Notes must be a string or null" } });
+    expect(await callApplication(updateApplication, { notes: ["Follow up"] }, "a-1"))
+      .toMatchObject({ status: 400, body: { error: "Notes must be a string or null" } });
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+  });
+});

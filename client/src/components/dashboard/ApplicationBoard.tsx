@@ -8,6 +8,7 @@ import styles from "./dashboard.module.css"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
   DialogContent,
@@ -92,6 +93,7 @@ const EMPTY_FORM = {
   workType: "" as WorkType | "",
   salary: "",
   url: "",
+  notes: "",
   dateApplied: today(),
   status: "applied" as ApplicationStatus,
 }
@@ -104,7 +106,7 @@ type FormState = typeof EMPTY_FORM
  * ApplicationForm
  *
  * Reusable form component for adding or editing job applications.
- * Renders form fields for company, reference number, role, location, work type, salary, URL, date applied, and status.
+ * Renders the shared application fields, including optional notes.
  * Used in both the "Add Application" and "Edit Application" dialogs.
  *
  * @param form - Current form state object
@@ -253,6 +255,16 @@ function ApplicationForm({
           </select>
         </div>
       </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="f-notes" className="text-muted-foreground">Notes</Label>
+        <Textarea
+          id="f-notes"
+          rows={3}
+          value={form.notes}
+          onChange={(e) => onChange({ notes: e.target.value })}
+        />
+      </div>
     </div>
   )
 }
@@ -357,6 +369,7 @@ export function ApplicationBoard({
       reference_number: form.referenceNumber.trim() || null,
       work_type: form.workType || null,
       job_url: form.url.trim() || null,
+      notes: form.notes.trim() ? form.notes : null,
       status: form.status,
       applied_date: form.dateApplied || null,
       salary_min: form.salary ? Number(form.salary) : null,
@@ -381,6 +394,7 @@ export function ApplicationBoard({
       workType: app.workType ?? "",
       salary: app.salary?.toString() ?? "",
       url: app.url ?? "",
+      notes: app.note ?? "",
       dateApplied: app.dateApplied,
       status: app.status,
     })
@@ -527,12 +541,6 @@ export function ApplicationBoard({
             dateRequired={false}
             onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
           />
-          {editingApp?.note && (
-            <div className={styles.applicationNote}>
-              <strong>Application notes</strong>
-              <p>{editingApp.note}</p>
-            </div>
-          )}
           {dialogError && <p role="alert" className={styles.dialogError}>{dialogError}</p>}
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => setEditingApp(null)}>

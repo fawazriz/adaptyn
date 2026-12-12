@@ -93,6 +93,8 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   fireEvent.change(within(dialog).getByLabelText(/Company/), { target: { value: "Example Corp" } })
   fireEvent.change(within(dialog).getByLabelText(/Job title/), { target: { value: "Software Engineer" } })
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Location" }), { target: { value: "  Toronto, ON  " } })
+  const notes = "Contact recruiter\nPrepare portfolio"
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Notes" }), { target: { value: notes } })
   const referenceInput = within(dialog).getByRole("textbox", { name: "Reference Number" })
   expect(referenceInput).toHaveAttribute("type", "text")
   fireEvent.change(referenceInput, { target: { value: "  00012345  " } })
@@ -113,6 +115,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
       reference_number: "00012345",
       work_type: "in_person",
       location: "Toronto, ON",
+      notes,
     }),
   })
   fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
@@ -124,7 +127,44 @@ it("updates totals only after the authenticated creation request succeeds", asyn
     method: "POST",
     body: expect.stringContaining('"reference_number":"00012345"'),
   }))
-  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: "in_person", location: "Toronto, ON" })
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: "in_person", location: "Toronto, ON", notes })
+})
+
+it.each([
+  { input: "Follow up\nSend portfolio", expected: "Follow up\nSend portfolio" },
+  { input: "", expected: null },
+])("prepopulates notes and saves $expected", async ({ input, expected }) => {
+  const application = {
+    ...createRecord("first", "Acme", "saved", "2026-11-04T00:00:00Z"),
+    notes: "Recruiter call\nPrepare examples",
+  }
+  respond([application])
+  render(<ApplicationsPage />)
+
+  await screen.findByRole("region", { name: "Application board" })
+  fireEvent.click(screen.getByRole("button", { name: "List" }))
+  fireEvent.click(screen.getByRole("button", { name: /Edit Software Engineer at Acme/ }))
+  const dialog = screen.getByRole("dialog", { name: "Edit application" })
+  const notesInput = within(dialog).getByRole("textbox", { name: "Notes" })
+  expect(notesInput.tagName).toBe("TEXTAREA")
+  expect(notesInput).toHaveValue(application.notes)
+  fireEvent.change(notesInput, { target: { value: input } })
+
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ...application, notes: expected }) })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ notes: expected })
+
+  fireEvent.click(screen.getByRole("button", { name: "Kanban" }))
+  fireEvent.click(screen.getByRole("button", { name: "Software Engineer Acme" }))
+  const details = within(screen.getByRole("dialog", { name: "Acme" }))
+  if (expected) {
+    const savedNotes = details.getByText(/Follow up/)
+    expect(savedNotes.textContent).toBe(expected)
+    expect(savedNotes).toHaveClass("whitespace-pre-wrap")
+  } else {
+    expect(details.queryByText("Notes")).toBeNull()
+  }
 })
 
 it.each([
