@@ -58,7 +58,7 @@ Next.js proxies browser requests on `/api` to Express at `API_URL`, so the brows
 
 ### 3. Set up Supabase
 
-In your Supabase project’s SQL Editor, apply the unapplied files in [server/src/db/migrations](server/src/db/migrations) in order through `007`. Migration `006` creates the private resume attachment bucket. Migration `007` adds the database functions for attaching, replacing, and removing a resume on an existing application.
+In your Supabase project’s SQL Editor, apply the unapplied files in [server/src/db/migrations](server/src/db/migrations) in order through `008`. Migration `006` creates the private resume attachment bucket. Migration `007` adds the database functions for managing attachments on existing applications. Migration `008` adds job descriptions and saves them when an application is created with a resume.
 
 If migration `007` is already applied and the server logs `PGRST202` for a resume attachment change, run `NOTIFY pgrst, 'reload schema';` in the SQL Editor and retry.
 

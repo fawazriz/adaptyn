@@ -9,6 +9,15 @@ function isOptionalString(value: unknown): value is string | null | undefined {
     return value === undefined || value === null || typeof value === "string";
 }
 
+const MAX_JOB_DESCRIPTION_LENGTH = 10_000;
+
+function jobDescriptionError(value: unknown) {
+    if (!isOptionalString(value)) return "Job description must be a string or null";
+    if (value != null && value.length > MAX_JOB_DESCRIPTION_LENGTH) {
+        return "Job description must be 10,000 characters or fewer";
+    }
+}
+
 type WorkType = "remote" | "hybrid" | "in_person";
 
 function isValidWorkType(value: unknown): value is WorkType | null | undefined {
@@ -94,6 +103,7 @@ export async function createApplication(req: Request, res: Response) {
         company,
         role,
         job_url,
+        job_description,
         reference_number,
         status,
         applied_date,
@@ -123,6 +133,8 @@ export async function createApplication(req: Request, res: Response) {
     if (!isOptionalString(notes)) {
         return res.status(400).json({ error: "Notes must be a string or null" });
     }
+    const descriptionError = jobDescriptionError(job_description);
+    if (descriptionError) return res.status(400).json({ error: descriptionError });
     if (!isOptionalSalary(salary_min) || !isOptionalSalary(salary_max)) {
         return res.status(400).json(invalidSalary);
     }
@@ -141,6 +153,7 @@ export async function createApplication(req: Request, res: Response) {
         company,
         role,
         job_url: job_url || null,
+        job_description: job_description?.trim() ? job_description : null,
         reference_number: reference_number?.trim() || null,
         status: applicationStatus,
         applied_date: applicationStatus === "saved" ? null : applied_date || null,
@@ -236,6 +249,7 @@ export async function updateApplication(req: Request, res: Response) {
         company,
         role,
         job_url,
+        job_description,
         reference_number,
         status,
         applied_date,
@@ -258,6 +272,8 @@ export async function updateApplication(req: Request, res: Response) {
     if (!isOptionalString(notes)) {
         return res.status(400).json({ error: "Notes must be a string or null" });
     }
+    const descriptionError = jobDescriptionError(job_description);
+    if (descriptionError) return res.status(400).json({ error: descriptionError });
     if (!isOptionalSalary(salary_min) || !isOptionalSalary(salary_max)) {
         return res.status(400).json(invalidSalary);
     }
@@ -270,6 +286,7 @@ export async function updateApplication(req: Request, res: Response) {
     if (company) updates.company = company;
     if (role) updates.role = role;
     if (job_url) updates.job_url = job_url;
+    if (job_description !== undefined) updates.job_description = job_description?.trim() ? job_description : null;
     if (status) updates.status = status;
     if (applied_date) updates.applied_date = applied_date;
     if (reference_number !== undefined) updates.reference_number = reference_number?.trim() || null;

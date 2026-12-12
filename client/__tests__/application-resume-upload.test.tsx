@@ -55,7 +55,13 @@ it("replaces the selected file, uploads only on submit, and shows success with a
   fireEvent.click(form.getByRole("button", { name: "Planning to Apply" }))
   expect(form.queryByLabelText(/Date applied/i)).toBeNull()
   expect(form.queryByLabelText("Attach Resume (Optional)")).toBeNull()
+  const description = "Build the platform.\n\n  Maintain its APIs."
+  fireEvent.change(form.getByLabelText("Job Description"), { target: { value: description } })
   fireEvent.click(form.getByRole("button", { name: "Already Applied" }))
+  expect(form.getByLabelText("Job Description")).not.toBeVisible()
+  fireEvent.click(form.getByText("Job Description", { selector: "summary" }))
+  expect(form.getByLabelText("Job Description")).toBeVisible()
+  expect(form.getByLabelText("Job Description")).toHaveValue(description)
   expect(form.getByLabelText(/Company/)).toHaveValue("Acme")
   expect(form.getByLabelText("Notes")).toHaveValue("Hiring fair")
   expect(form.getByLabelText("Application source")).toHaveValue("linkedin")
@@ -77,6 +83,7 @@ it("replaces the selected file, uploads only on submit, and shows success with a
   expect(request.body.get("resume")).toBe(file)
   expect(JSON.parse(request.body.get("application"))).toMatchObject({
     company: "Acme", role: "Engineer", status: "applied", applied_date: "2026-12-05", source: "linkedin",
+    job_description: description,
   })
   expect(request.body.get("requestId")).toEqual(expect.any(String))
 

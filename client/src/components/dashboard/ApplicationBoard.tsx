@@ -47,6 +47,7 @@ interface ApiApplication {
   role: string
   status: ApplicationStatus
   job_url: string | null
+  job_description: string | null
   reference_number: string | null
   resume_attachment?: { id: string; filename: string; size: number }
   work_type: WorkType | null
@@ -70,6 +71,7 @@ function toApplication(app: ApiApplication): Application {
     status: app.status,
     dateApplied: app.applied_date ?? "",
     url: app.job_url ?? "",
+    jobDescription: app.job_description ?? undefined,
     location: app.location ?? undefined,
     workType: app.work_type ?? undefined,
     salaryMin: app.salary_min ?? undefined,
@@ -118,6 +120,7 @@ const EMPTY_FORM = {
   salaryMin: "",
   salaryMax: "",
   url: "",
+  jobDescription: "",
   notes: "",
   dateApplied: "",
   status: "applied" as ApplicationStatus,
@@ -128,6 +131,7 @@ type ResumeSelection = { file: File; requestId: string }
 type SaveResult = { saved: true; attachment?: ApiApplication["resume_attachment"] } | { saved: false; error?: string }
 
 const maximumSalaryValue = 2_147_483_647
+const maximumJobDescriptionLength = 10_000
 
 function salaryValues(form: FormState) {
   // Send the entered thousands directly, matching the existing salary field.
@@ -173,6 +177,22 @@ function ApplicationForm({
 }) {
   const dateRequired = mode === "applied"
   const dateError = dateRequired && !isValidAppliedDate(form.dateApplied)
+  const descriptionTooLong = form.jobDescription.length > maximumJobDescriptionLength
+  const descriptionField = (
+    <div className="space-y-1.5">
+      <Label htmlFor="f-job-description" className={mode === "applied" ? "sr-only" : undefined}>Job Description</Label>
+      <Textarea
+        id="f-job-description"
+        rows={4}
+        className="max-h-64 resize-y"
+        placeholder="Paste the job description here..."
+        value={form.jobDescription}
+        aria-invalid={descriptionTooLong || undefined}
+        aria-describedby={descriptionTooLong ? "f-job-description-error" : undefined}
+        onChange={(event) => onChange({ jobDescription: event.target.value })}
+      />
+    </div>
+  )
 
   return (
     <div className="space-y-4 py-1">
@@ -287,6 +307,16 @@ function ApplicationForm({
         />
       </div>
 
+      {mode === "applied" ? (
+        <details className="rounded-md border border-input px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium">Job Description <span className="text-muted-foreground">(Optional)</span></summary>
+          <div className="mt-2">{descriptionField}</div>
+        </details>
+      ) : descriptionField}
+      {descriptionTooLong && (
+        <p id="f-job-description-error" role="alert" className={styles.dialogError}>Job description must be 10,000 characters or fewer.</p>
+      )}
+
       {mode !== "planning" && (
         <div className={mode === "edit" ? "grid grid-cols-2 gap-3" : undefined}>
           <div className="space-y-1.5">
@@ -341,7 +371,9 @@ function ApplicationForm({
 
 
 function isFormValid(form: FormState, dateRequired = false) {
-  return Boolean(form.company.trim() && form.role.trim() && (!dateRequired || isValidAppliedDate(form.dateApplied)))
+  return Boolean(form.company.trim() && form.role.trim() &&
+    form.jobDescription.length <= maximumJobDescriptionLength &&
+    (!dateRequired || isValidAppliedDate(form.dateApplied)))
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -473,6 +505,8 @@ export function ApplicationBoard({
       reference_number: form.referenceNumber.trim() || null,
       work_type: form.workType || null,
       job_url: form.url.trim() || null,
+      ...(!existing || form.jobDescription !== (existing.jobDescription ?? "")
+        ? { job_description: form.jobDescription || null } : {}),
       notes: form.notes.trim() ? form.notes : null,
       ...(existing
         ? { status: form.status, applied_date: form.dateApplied || null }
@@ -504,6 +538,7 @@ export function ApplicationBoard({
       salaryMin: app.salaryMin?.toString() ?? "",
       salaryMax: app.salaryMax?.toString() ?? "",
       url: app.url ?? "",
+      jobDescription: app.jobDescription ?? "",
       notes: app.note ?? "",
       dateApplied: app.dateApplied,
       status: app.status,

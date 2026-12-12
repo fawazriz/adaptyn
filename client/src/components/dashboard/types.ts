@@ -18,6 +18,7 @@ export interface Application {
   salaryMin?: number
   salaryMax?: number
   url: string
+  jobDescription?: string
   dateApplied: string
   status: ApplicationStatus
   lastActivity: string
