@@ -117,6 +117,13 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   expect(addApplication).toBeDisabled()
   fireEvent.change(maximumSalary, { target: { value: "120" } })
   expect(addApplication).toBeEnabled()
+  const description = within(dialog).getByLabelText("Job Description")
+  fireEvent.change(description, { target: { value: "x".repeat(10_001) } })
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("Job description must be 10,000 characters or fewer.")
+  expect(addApplication).toBeDisabled()
+  const jobDescription = "Responsibilities\n\n  Build APIs."
+  fireEvent.change(description, { target: { value: jobDescription } })
+  expect(addApplication).toBeEnabled()
 
   fetchMock.mockResolvedValueOnce({ ok: false })
   fireEvent.click(addApplication)
@@ -133,6 +140,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
       notes,
       salary_min: 80,
       salary_max: 120,
+      job_description: jobDescription,
     }),
   })
   fireEvent.click(addApplication)
@@ -146,9 +154,57 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   }))
   expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({
     work_type: "in_person", location: "Toronto, ON", notes, salary_min: 80, salary_max: 120,
-    status: "saved", applied_date: null, source: "referral",
+    status: "saved", applied_date: null, source: "referral", job_description: jobDescription,
   })
   expect(screen.getByText("Application saved.")).toBeVisible()
+})
+
+it("shows job descriptions as plain text and supports editing and clearing them", async () => {
+  const original = "Responsibilities\n\n  <em>Literal description</em>\n" + "x".repeat(650)
+  const record = {
+    ...createRecord("first", "Acme", "saved", "2026-11-04T00:00:00Z"),
+    notes: "Keep these notes",
+    job_description: original,
+  }
+  respond([record])
+  render(<ApplicationsPage />)
+  const card = await screen.findByRole("button", { name: "Software Engineer Acme" })
+  fireEvent.click(card)
+  const details = within(screen.getByRole("dialog", { name: "Acme" }))
+  const summary = details.getByText("Read job description")
+  expect(summary.parentElement).not.toHaveAttribute("open")
+  fireEvent.click(summary)
+  expect(summary.parentElement).toHaveAttribute("open")
+  const paragraph = details.getByText(/Responsibilities/)
+  expect(paragraph.textContent).toBe(original)
+  expect(paragraph).toHaveClass("whitespace-pre-wrap")
+  expect(paragraph.querySelector("em")).toBeNull()
+  fireEvent.click(details.getByRole("button", { name: "Close" }))
+
+  fireEvent.click(screen.getByRole("button", { name: "List" }))
+  const editButton = screen.getByRole("button", { name: "Edit Software Engineer at Acme" })
+  fireEvent.click(editButton)
+  let edit = within(screen.getByRole("dialog", { name: "Edit application" }))
+  const revised = "New requirements\n\n  TypeScript"
+  expect(edit.getByLabelText("Job Description")).toHaveValue(original)
+  fireEvent.change(edit.getByLabelText("Job Description"), { target: { value: revised } })
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ...record, job_description: revised }) })
+  fireEvent.click(edit.getByRole("button", { name: "Save changes" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ job_description: revised, notes: record.notes })
+
+  fireEvent.click(editButton)
+  edit = within(screen.getByRole("dialog", { name: "Edit application" }))
+  expect(edit.getByLabelText("Job Description")).toHaveValue(revised)
+  fireEvent.change(edit.getByLabelText("Job Description"), { target: { value: "" } })
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ...record, job_description: null }) })
+  fireEvent.click(edit.getByRole("button", { name: "Save changes" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ job_description: null })
+
+  fireEvent.click(screen.getByRole("button", { name: "Kanban" }))
+  fireEvent.click(screen.getByRole("button", { name: "Software Engineer Acme" }))
+  expect(within(screen.getByRole("dialog", { name: "Acme" })).getByText("No job description saved.")).toBeVisible()
 })
 
 it.each([

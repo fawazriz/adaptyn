@@ -106,6 +106,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
   const canMoveNext = currentIdx < STATUS_ORDER.length - 1
   const nextLabel = NEXT_STAGE_LABEL[app.status]
   const salary = salaryLabel(app.salaryMin, app.salaryMax)
+  const jobDescription = app.jobDescription
 
   return (
     <Dialog>
@@ -208,6 +209,18 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
               <p className="text-xs text-muted-foreground">No URL provided</p>
             )}
           </div>
+
+          <section className="space-y-1 border-t border-border pt-3">
+            <h3 className="text-[11px] text-muted-foreground">Job Description</h3>
+            {jobDescription && (jobDescription.length > 600 || jobDescription.split("\n", 9).length > 8) ? (
+              <details>
+                <summary className="cursor-pointer text-xs font-medium">Read job description</summary>
+                <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs leading-relaxed">{jobDescription}</p>
+              </details>
+            ) : (
+              <p className="whitespace-pre-wrap wrap-anywhere text-xs leading-relaxed">{jobDescription || "No job description saved."}</p>
+            )}
+          </section>
 
           <ApplicationResume applicationId={app.id} />
 

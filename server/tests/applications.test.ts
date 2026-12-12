@@ -15,7 +15,7 @@ describe("job applications", () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       id: "applications-1", user_id: "user-a", company: "Acme", role: "Engineer",
-      job_url: null, reference_number: null, status: "saved", applied_date: null, salary_min: null,
+      job_url: null, job_description: null, reference_number: null, status: "saved", applied_date: null, salary_min: null,
       salary_max: null, location: null, work_type: null, source: "other", resume_version_id: null, notes: null,
     });
     expect(database.applications).toEqual([response.body]);
@@ -25,6 +25,7 @@ describe("job applications", () => {
     database.resumes.push({ id: "resume-1", user_id: "user-a" });
     const body = {
       company: "Acme", role: "Engineer", job_url: "https://example.com/job", reference_number: "JR123456",
+      job_description: "Build APIs.\n\n  Document releases.\n",
       status: "applied", applied_date: "2026-10-01", salary_min: 80000, salary_max: 100000,
       location: "Toronto", work_type: "hybrid", source: "referral", resume_version_id: "resume-1", notes: "Contact recruiter",
     };
@@ -35,18 +36,21 @@ describe("job applications", () => {
   });
 
   it("creates a saved application with a null application date", async () => {
+    const jobDescription = "Responsibilities\n  Build APIs\n\nRequirements\n  TypeScript";
     const response = await request(app).post("/api/applications").set(asUser())
-      .send({ company: "Acme", role: "Engineer", status: "saved", applied_date: "2026-12-05", source: "company" })
+      .send({ company: "Acme", role: "Engineer", status: "saved", applied_date: "2026-12-05", source: "company", job_description: jobDescription })
       .expect(201);
-    expect(response.body).toMatchObject({ status: "saved", applied_date: null, source: "company", resume_version_id: null });
+    expect(response.body).toMatchObject({ status: "saved", applied_date: null, source: "company", resume_version_id: null, job_description: jobDescription });
     expect(database.applications).toEqual([response.body]);
+    const retrieved = await request(app).get(`/api/applications/${response.body.id}`).set(asUser()).expect(200);
+    expect(retrieved.body.job_description).toBe(jobDescription);
   });
 
   it("creates an applied application without a resume and stores the exact calendar date", async () => {
     const response = await request(app).post("/api/applications").set(asUser())
-      .send({ company: "Acme", role: "Engineer", status: "applied", applied_date: "2028-02-29" })
+      .send({ company: "Acme", role: "Engineer", status: "applied", applied_date: "2028-02-29", job_description: " \n  " })
       .expect(201);
-    expect(response.body).toMatchObject({ status: "applied", applied_date: "2028-02-29", resume_version_id: null });
+    expect(response.body).toMatchObject({ status: "applied", applied_date: "2028-02-29", resume_version_id: null, job_description: null });
     expect(database.applications).toEqual([response.body]);
   });
 
@@ -63,9 +67,12 @@ describe("job applications", () => {
 
   it("authenticates and handles multipart PDF submissions on the same creation route", async () => {
     const pdf = Buffer.from("%PDF-1.7\n%%EOF\n");
+    const description = "Build the platform.\n\n  Maintain its APIs.";
     const multipart = (pending: Test, appliedDate = "2026-12-05") => pending
       .field("requestId", "5ef314a0-2322-4404-a985-69fbc643b73a")
-      .field("application", JSON.stringify({ company: "Acme", role: "Engineer", status: "applied", applied_date: appliedDate }))
+      .field("application", JSON.stringify({
+        company: "Acme", role: "Engineer", status: "applied", applied_date: appliedDate, job_description: description,
+      }))
       .attach("resume", pdf, { filename: "resume.pdf", contentType: "application/pdf" });
     expect((await multipart(request(app).post("/api/applications"))).status).toBe(401);
     await multipart(request(app).post("/api/applications").set(asUser()), "2026-02-30")
@@ -81,8 +88,49 @@ describe("job applications", () => {
     expect(response.body).toMatchObject({
       user_id: "user-a", company: "Acme", resume_version_id: response.body.id,
       status: "applied", applied_date: "2026-12-05",
+      job_description: description,
       resume_attachment: { id: response.body.id, filename: "resume.pdf", size: pdf.length },
     });
+  });
+
+  it("updates the description without changing other fields and preserves it on later omitted updates", async () => {
+    database.applications.push({ ...ownApplication, notes: "Keep these notes", job_description: null });
+    const description = "  New requirements\n\n" + "x".repeat(9_000) + "\n";
+    const saved = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ job_description: description }).expect(200);
+    expect(saved.body).toEqual({ ...ownApplication, notes: "Keep these notes", job_description: description });
+    const moved = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ status: "applied" }).expect(200);
+    expect(moved.body.job_description).toBe(description);
+  });
+
+  it.each([null, "", " \n\t "])("clears a description with %j", async (job_description) => {
+    database.applications.push({ ...ownApplication, job_description: "Old description" });
+    const response = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ job_description }).expect(200);
+    expect(response.body.job_description).toBeNull();
+    expect(database.applications[0].job_description).toBeNull();
+  });
+
+  it.each([
+    [12, "Job description must be a string or null"],
+    [{ description: "wrong type" }, "Job description must be a string or null"],
+    ["x".repeat(10_001), "Job description must be 10,000 characters or fewer"],
+  ])("rejects invalid descriptions in create and update: %#", async (job_description, error) => {
+    database.applications.push({ ...ownApplication });
+    await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", job_description }).expect(400, { error });
+    await request(app).put("/api/applications/a-1").set(asUser()).send({ job_description }).expect(400, { error });
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+    expect(database.applications).toEqual([ownApplication]);
+  });
+
+  it("rejects job description updates to another user's application", async () => {
+    const other = { ...otherApplication, job_description: "Private description" };
+    database.applications.push({ ...other });
+    await request(app).put("/api/applications/b-1").set(asUser())
+      .send({ job_description: "Changed" }).expect(404);
+    expect(database.applications).toEqual([other]);
   });
 
   it("serves attachment metadata and signed access through the authenticated resume route", async () => {
