@@ -92,6 +92,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   const dialog = screen.getByRole("dialog", { name: "Add application" })
   fireEvent.change(within(dialog).getByLabelText(/Company/), { target: { value: "Example Corp" } })
   fireEvent.change(within(dialog).getByLabelText(/Job title/), { target: { value: "Software Engineer" } })
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Location" }), { target: { value: "  Toronto, ON  " } })
   const referenceInput = within(dialog).getByRole("textbox", { name: "Reference Number" })
   expect(referenceInput).toHaveAttribute("type", "text")
   fireEvent.change(referenceInput, { target: { value: "  00012345  " } })
@@ -111,6 +112,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
       ...createRecord("created", "Example Corp", "applied", "2026-10-05T00:00:00Z"),
       reference_number: "00012345",
       work_type: "in_person",
+      location: "Toronto, ON",
     }),
   })
   fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
@@ -122,7 +124,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
     method: "POST",
     body: expect.stringContaining('"reference_number":"00012345"'),
   }))
-  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: "in_person" })
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: "in_person", location: "Toronto, ON" })
 })
 
 it.each([
@@ -184,6 +186,7 @@ it("filters the applications list and reflects an edit in the Kanban view", asyn
   const details = screen.getByRole("dialog", { name: "Acme" })
   expect(within(details).getByText("Reference Number")).toBeVisible()
   expect(within(details).getByText("REQ-2027-001")).toBeVisible()
+  expect(within(details).getByText("Toronto")).toBeVisible()
   fireEvent.click(within(details).getByRole("button", { name: "Close" }))
 
   fireEvent.click(screen.getByRole("button", { name: "List" }))
@@ -203,8 +206,11 @@ it("filters the applications list and reflects an edit in the Kanban view", asyn
   const referenceInput = within(dialog).getByRole("textbox", { name: "Reference Number" })
   expect(referenceInput).toHaveValue("REQ-2027-001")
   fireEvent.change(referenceInput, { target: { value: "  JR123456  " } })
+  const locationInput = within(dialog).getByRole("textbox", { name: "Location" })
+  expect(locationInput).toHaveValue("Toronto")
+  fireEvent.change(locationInput, { target: { value: "Ottawa, ON" } })
   fireEvent.change(within(dialog).getByLabelText(/Status/), { target: { value: "applied" } })
-  const updatedApplication = { ...application, status: "applied", reference_number: "JR123456" }
+  const updatedApplication = { ...application, status: "applied", reference_number: "JR123456", location: "Ottawa, ON" }
   fetchMock.mockResolvedValueOnce({ ok: true, json: async () => updatedApplication })
   fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -212,6 +218,7 @@ it("filters the applications list and reflects an edit in the Kanban view", asyn
     method: "PUT",
     body: expect.stringContaining('"reference_number":"JR123456"'),
   }))
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ location: "Ottawa, ON" })
 
   fireEvent.click(screen.getByRole("button", { name: "Kanban" }))
   const updatedBoard = screen.getByRole("region", { name: "Application board" })
@@ -220,6 +227,7 @@ it("filters the applications list and reflects an edit in the Kanban view", asyn
   fireEvent.click(within(updatedBoard).getByRole("button", { name: "Software Engineer Acme" }))
   const updatedDetails = screen.getByRole("dialog", { name: "Acme" })
   expect(within(updatedDetails).getByText("JR123456")).toBeVisible()
+  expect(within(updatedDetails).getByText("Ottawa, ON")).toBeVisible()
   fireEvent.click(within(updatedDetails).getByRole("button", { name: "Close" }))
 
   fireEvent.click(screen.getByRole("button", { name: "List" }))
@@ -229,9 +237,10 @@ it("filters the applications list and reflects an edit in the Kanban view", asyn
   const clearInput = within(clearDialog).getByRole("textbox", { name: "Reference Number" })
   expect(clearInput).toHaveValue("JR123456")
   fireEvent.change(clearInput, { target: { value: "" } })
+  fireEvent.change(within(clearDialog).getByRole("textbox", { name: "Location" }), { target: { value: "" } })
   fetchMock.mockResolvedValueOnce({
     ok: true,
-    json: async () => ({ ...updatedApplication, reference_number: null }),
+    json: async () => ({ ...updatedApplication, reference_number: null, location: null }),
   })
   fireEvent.click(within(clearDialog).getByRole("button", { name: "Save changes" }))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -239,9 +248,11 @@ it("filters the applications list and reflects an edit in the Kanban view", asyn
     method: "PUT",
     body: expect.stringContaining('"reference_number":null'),
   }))
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ location: null })
 
   fireEvent.click(screen.getByRole("button", { name: "Kanban" }))
   fireEvent.click(screen.getByRole("button", { name: "Software Engineer Acme" }))
   expect(within(screen.getByRole("dialog", { name: "Acme" })).queryByText("Reference Number")).toBeNull()
+  expect(within(screen.getByRole("dialog", { name: "Acme" })).queryByText("Location")).toBeNull()
   expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/applications"))).toHaveLength(1)
 })

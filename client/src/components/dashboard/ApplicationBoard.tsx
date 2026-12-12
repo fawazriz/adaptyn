@@ -36,7 +36,7 @@ interface ApiApplication {
   job_url: string | null
   reference_number: string | null
   work_type: WorkType | null
-  location?: string | null
+  location: string | null
   applied_date: string | null
   salary_min: number | null
   notes: string | null
@@ -88,6 +88,7 @@ const EMPTY_FORM = {
   company: "",
   referenceNumber: "",
   role: "",
+  location: "",
   workType: "" as WorkType | "",
   salary: "",
   url: "",
@@ -103,7 +104,7 @@ type FormState = typeof EMPTY_FORM
  * ApplicationForm
  *
  * Reusable form component for adding or editing job applications.
- * Renders form fields for company, reference number, role, work type, salary, URL, date applied, and status.
+ * Renders form fields for company, reference number, role, location, work type, salary, URL, date applied, and status.
  * Used in both the "Add Application" and "Edit Application" dialogs.
  *
  * @param form - Current form state object
@@ -157,6 +158,16 @@ function ApplicationForm({
           placeholder="Software Engineer Intern"
           value={form.role}
           onChange={(e) => onChange({ role: e.target.value })}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="f-location" className="text-muted-foreground">Location</Label>
+        <Input
+          id="f-location"
+          placeholder="Toronto, ON"
+          value={form.location}
+          onChange={(e) => onChange({ location: e.target.value })}
         />
       </div>
 
@@ -342,6 +353,7 @@ export function ApplicationBoard({
     const saved = await saveApplication({
       company: form.company.trim(),
       role: form.role.trim(),
+      location: form.location.trim() || null,
       reference_number: form.referenceNumber.trim() || null,
       work_type: form.workType || null,
       job_url: form.url.trim() || null,
@@ -365,6 +377,7 @@ export function ApplicationBoard({
       company: app.company,
       referenceNumber: app.referenceNumber ?? "",
       role: app.role,
+      location: app.location ?? "",
       workType: app.workType ?? "",
       salary: app.salary?.toString() ?? "",
       url: app.url ?? "",

@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 
-function isValidReferenceNumber(value: unknown): value is string | null | undefined {
+function isOptionalString(value: unknown): value is string | null | undefined {
     return value === undefined || value === null || typeof value === "string";
 }
 
@@ -89,11 +89,14 @@ export async function createApplication(req: Request, res: Response) {
             error: "Company and role are required",
         });
     }
-    if (!isValidReferenceNumber(reference_number)) {
+    if (!isOptionalString(reference_number)) {
         return res.status(400).json({ error: "Reference number must be a string or null" });
     }
     if (!isValidWorkType(work_type)) {
         return res.status(400).json(invalidWorkType);
+    }
+    if (!isOptionalString(location)) {
+        return res.status(400).json({ error: "Location must be a string or null" });
     }
 
     // Fill in defaults for missing application fields.
@@ -107,7 +110,7 @@ export async function createApplication(req: Request, res: Response) {
         applied_date: applied_date || null,
         salary_min: salary_min || null,
         salary_max: salary_max || null,
-        location: location || null,
+        location: location?.trim() || null,
         work_type: work_type ?? null,
         source: source || "other",
         resume_version_id: resume_version_id || null,
@@ -138,14 +141,18 @@ export async function updateApplication(req: Request, res: Response) {
         reference_number,
         status,
         applied_date,
+        location,
         work_type,
     } = req.body;
 
-    if (!isValidReferenceNumber(reference_number)) {
+    if (!isOptionalString(reference_number)) {
         return res.status(400).json({ error: "Reference number must be a string or null" });
     }
     if (!isValidWorkType(work_type)) {
         return res.status(400).json(invalidWorkType);
+    }
+    if (!isOptionalString(location)) {
+        return res.status(400).json({ error: "Location must be a string or null" });
     }
 
     // Build the update from supplied fields.
@@ -156,6 +163,7 @@ export async function updateApplication(req: Request, res: Response) {
     if (status) updates.status = status;
     if (applied_date) updates.applied_date = applied_date;
     if (reference_number !== undefined) updates.reference_number = reference_number?.trim() || null;
+    if (location !== undefined) updates.location = location?.trim() || null;
     if (work_type !== undefined) updates.work_type = work_type;
 
 
