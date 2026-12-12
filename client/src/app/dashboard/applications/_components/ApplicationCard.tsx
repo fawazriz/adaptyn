@@ -29,8 +29,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import type { Application, ApplicationStatus } from "@/components/dashboard/types"
+import type { Application, ApplicationStatus, WorkType } from "@/components/dashboard/types"
 import styles from "@/components/dashboard/dashboard.module.css"
+import { ApplicationResume } from "./ApplicationResume"
 
 const STATUS_ORDER: ApplicationStatus[] = [
   "saved",
@@ -82,9 +83,15 @@ function tagClasses(tag: string): string {
   return "bg-muted text-muted-foreground border-border"
 }
 
-function workTypeLabel(w: string) {
-  if (w === "in-person") return "In-person"
-  return w.charAt(0).toUpperCase() + w.slice(1)
+function workTypeLabel(workType: WorkType) {
+  if (workType === "in_person") return "In-person"
+  return workType.charAt(0).toUpperCase() + workType.slice(1)
+}
+
+function salaryLabel(min?: number, max?: number) {
+  if (min != null && max != null) return `$${min}k–$${max}k`
+  if (min != null) return `From $${min}k`
+  if (max != null) return `Up to $${max}k`
 }
 
 interface Props {
@@ -98,6 +105,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
   const currentIdx = STATUS_ORDER.indexOf(app.status)
   const canMoveNext = currentIdx < STATUS_ORDER.length - 1
   const nextLabel = NEXT_STAGE_LABEL[app.status]
+  const salary = salaryLabel(app.salaryMin, app.salaryMax)
 
   return (
     <Dialog>
@@ -173,11 +181,11 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
             {app.workType && (
               <DetailField icon={<IconMapPin size={13} />} label="Work type" value={workTypeLabel(app.workType)} />
             )}
-            {app.salary != null && (
-              <DetailField icon={<IconCurrencyDollar size={13} />} label="Salary" value={`$${app.salary}k`} />
+            {salary && (
+              <DetailField icon={<IconCurrencyDollar size={13} />} label="Salary" value={salary} />
             )}
             {app.referenceNumber && (
-              <DetailField icon={<IconHash size={13} />} label="Reference #" value={app.referenceNumber} mono />
+              <DetailField icon={<IconHash size={13} />} label="Reference Number" value={app.referenceNumber} mono />
             )}
             <DetailField icon={<IconBuilding size={13} />} label="Company" value={app.company} />
             <DetailField icon={<IconBriefcase size={13} />} label="Role" value={app.role} />
@@ -201,6 +209,8 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
             )}
           </div>
 
+          <ApplicationResume applicationId={app.id} />
+
           {/* Status tag */}
           {app.statusTag && (
             <div className="pt-3 border-t border-border">
@@ -215,7 +225,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
           {app.note && (
             <div className="pt-3 border-t border-border">
               <p className="text-[11px] text-muted-foreground mb-1">Notes</p>
-              <p className="text-xs text-foreground leading-relaxed">{app.note}</p>
+              <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap wrap-anywhere">{app.note}</p>
             </div>
           )}
 

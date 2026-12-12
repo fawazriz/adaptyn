@@ -4,7 +4,6 @@ import { useState } from "react"
 import { Instrument_Serif } from "next/font/google"
 import { Sidebar } from "@/components/layout/Sidebar"
 import { ApplicationBoard } from "@/components/dashboard/ApplicationBoard"
-import type { ApplicationStatus } from "@/components/dashboard/types"
 import styles from "@/components/dashboard/dashboard.module.css"
 
 const instrumentSerif = Instrument_Serif({
@@ -16,12 +15,6 @@ const instrumentSerif = Instrument_Serif({
 export function DashboardWorkspace({ showApplications = false }: { showApplications?: boolean }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
-  const [addDefaultStatus, setAddDefaultStatus] = useState<ApplicationStatus>("applied")
-
-  function openAdd(status: ApplicationStatus = "applied") {
-    setAddDefaultStatus(status)
-    setAddOpen(true)
-  }
 
   return (
     <div className={`${styles.dashboard} ${instrumentSerif.variable}`}>
@@ -33,9 +26,8 @@ export function DashboardWorkspace({ showApplications = false }: { showApplicati
       <ApplicationBoard
         showApplications={showApplications}
         addOpen={addOpen}
-        addDefaultStatus={addDefaultStatus}
         onAddOpenChange={setAddOpen}
-        onColumnAddClick={openAdd}
+        onAddClick={() => setAddOpen(true)}
       />
     </div>
   )

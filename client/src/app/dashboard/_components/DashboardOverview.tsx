@@ -43,12 +43,13 @@ function Status({ status }: { status: ApplicationStatus }) {
 type OverviewProps = {
   applications: Application[]
   state: "loading" | "ready" | "error"
+  addSuccess?: string
   onAdd: () => void
   onReview: (application: Application) => void
   onRetry: () => void
 }
 
-export function DashboardOverview({ applications, state, onAdd, onReview, onRetry }: OverviewProps) {
+export function DashboardOverview({ applications, state, addSuccess, onAdd, onReview, onRetry }: OverviewProps) {
   const counts = new Map<ApplicationStatus, number>()
   for (const { status } of applications) counts.set(status, (counts.get(status) ?? 0) + 1)
   const metrics = [
@@ -81,6 +82,7 @@ export function DashboardOverview({ applications, state, onAdd, onReview, onRetr
           </div>
         </header>
 
+        {addSuccess && <p role="status" className="mb-4 text-sm">{addSuccess}</p>}
         {state === "loading" && <p className={styles.srOnly} role="status">Loading applications…</p>}
         {state === "error" && (
           <div className={styles.notice}>

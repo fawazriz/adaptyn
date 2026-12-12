@@ -6,7 +6,7 @@ export type ApplicationStatus =
   | "offer"
   | "rejected";
 
-export type WorkType = "in-person" | "hybrid" | "remote"
+export type WorkType = "in_person" | "hybrid" | "remote"
 
 export interface Application {
   id: string
@@ -15,7 +15,8 @@ export interface Application {
   role: string
   location?: string
   workType?: WorkType
-  salary?: number
+  salaryMin?: number
+  salaryMax?: number
   url: string
   dateApplied: string
   status: ApplicationStatus

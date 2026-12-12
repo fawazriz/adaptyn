@@ -37,7 +37,7 @@
 }
 
 .dashboard :is(a, button, [tabindex="0"]):focus-visible,
-.dialog :is(a, button, input, select):focus-visible {
+.dialog :is(a, button, input, select, textarea):focus-visible {
   outline: 2px solid var(--burgundy);
   outline-offset: 2px;
 }
@@ -664,18 +664,6 @@
 
 .dialogError {
   color: var(--error);
-}
-
-.applicationNote {
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.applicationNote p {
-  margin-top: 3px;
-  color: var(--graphite);
 }
 
 .srOnly,

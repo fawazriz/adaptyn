@@ -124,3 +124,9 @@ export async function compileResumePdf(id: string, content?: unknown, signal?: A
   if (!pdf.size || pdf.type !== "application/pdf") throw new Error("The PDF service returned an invalid document.")
   return pdf
 }
+
+export function validateResumePdfFile(file: File) {
+  if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") return "Choose a PDF resume."
+  if (!file.size || file.size > 5 * 1024 * 1024) return "Choose a nonempty PDF no larger than 5 MB."
+  return ""
+}
