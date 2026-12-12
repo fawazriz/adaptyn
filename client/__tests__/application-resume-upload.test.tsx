@@ -19,7 +19,9 @@ beforeEach(() => {
     ok: true,
     json: async () => {
       if (url.endsWith("/profiles")) return { full_name: "Test User" }
-      if (url.endsWith("/resume?mode=metadata")) return { attachment: created.resume_attachment }
+      if (url.endsWith("/resume?mode=metadata")) {
+        return { attachment: created.resume_attachment, resume_version_id: created.resume_version_id }
+      }
       return []
     },
   }))
@@ -65,7 +67,7 @@ it("replaces the selected file, uploads only on submit, and shows success with a
   complete({ ok: true, json: async () => created })
   expect(await screen.findByText(`Application added with ${file.name}.`)).toBeVisible()
   fireEvent.click(screen.getByRole("button", { name: "Engineer Acme" }))
-  expect(await screen.findByRole("link", { name: "View" }))
+  expect(await screen.findByRole("link", { name: "View Resume" }))
     .toHaveAttribute("href", "/api/applications/created/resume?mode=view")
 })
 

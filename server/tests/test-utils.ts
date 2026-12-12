@@ -13,6 +13,7 @@ interface Query extends PromiseLike<QueryResult> {
   eq: (key: string, value: unknown) => Query;
   or: (condition: string) => Query;
   not: (column: string, operator: string, value: string) => Query;
+  contains: (column: string, value: Row) => Query;
   single: () => Promise<QueryResult>;
   maybeSingle: () => Promise<QueryResult>;
 }
@@ -129,6 +130,10 @@ function createQuery(table: TableName): Query {
       matchesContent = ({ content }) => (content as { kind?: string } | null)?.kind !== kind;
       return query;
     }),
+    contains: jest.fn((column: string, value: Row) => {
+      matchesContent = (row) => Object.entries(value).every(([key, expected]) => (row[column] as Row | null)?.[key] === expected);
+      return query;
+    }),
     single: jest.fn(() => toSingle(false)),
     maybeSingle: jest.fn(() => toSingle(true)),
     then: (resolve, reject) => Promise.resolve(execute()).then(resolve, reject),
@@ -164,6 +169,7 @@ export const mockSupabase = {
 export const mockAttachmentStorage = {
   upload: jest.fn(),
   remove: jest.fn(),
+  exists: jest.fn(),
   createSignedUrl: jest.fn(),
 };
 export const mockAttachmentBucket = jest.fn();

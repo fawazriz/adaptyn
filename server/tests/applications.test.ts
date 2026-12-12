@@ -66,7 +66,7 @@ describe("job applications", () => {
     await request(app).get(url).query({ mode: "view" }).expect(401);
     await request(app).get(url).set(asUser("token-user-b")).query({ mode: "metadata" }).expect(404);
     await request(app).get(url).set(asUser()).query({ mode: "metadata" })
-      .expect(200, { attachment: { id, filename, size: 123 } });
+      .expect(200, { attachment: { id, filename, size: 123 }, resume_version_id: id });
     await request(app).get(url).set(asUser()).query({ mode: "view" })
       .expect(302).expect("Location", "https://example.test/signed");
     await request(app).get(url).set(asUser()).query({ mode: "download" })

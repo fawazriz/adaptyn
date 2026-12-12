@@ -209,7 +209,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
             )}
           </div>
 
-          <ApplicationResume key={app.resumeVersionId} applicationId={app.id} resumeVersionId={app.resumeVersionId} />
+          <ApplicationResume applicationId={app.id} />
 
           {/* Status tag */}
           {app.statusTag && (

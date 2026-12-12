@@ -12,7 +12,6 @@ export interface Application {
   id: string
   company: string
   referenceNumber?: string
-  resumeVersionId?: string
   role: string
   location?: string
   workType?: WorkType

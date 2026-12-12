@@ -197,7 +197,9 @@ export async function getApplicationResume(req: Request, res: Response) {
         if (resumeError) return res.status(502).json({ error: "Couldn’t load the resume. Try again." });
         attachment = attachmentMetadata(application.resume_version_id, resume?.content);
     }
-    if (mode === "metadata") return res.json({ attachment: attachment ?? null });
+    if (mode === "metadata") {
+        return res.json({ attachment: attachment ?? null, resume_version_id: application.resume_version_id ?? null });
+    }
     if (!attachment) {
         return res.status(404).json({ error: "Resume attachment not found" });
     }

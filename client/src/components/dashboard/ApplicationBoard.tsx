@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { validateResumePdfFile } from "@/lib/resume"
 import {
   Dialog,
   DialogContent,
@@ -36,7 +37,6 @@ interface ApiApplication {
   status: ApplicationStatus
   job_url: string | null
   reference_number: string | null
-  resume_version_id?: string | null
   resume_attachment?: { id: string; filename: string; size: number }
   work_type: WorkType | null
   location: string | null
@@ -55,7 +55,6 @@ function toApplication(app: ApiApplication): Application {
     id: app.id,
     company: app.company,
     referenceNumber: app.reference_number ?? undefined,
-    resumeVersionId: app.resume_version_id ?? undefined,
     role: app.role,
     status: app.status,
     dateApplied: app.applied_date ?? "",
@@ -107,7 +106,6 @@ const EMPTY_FORM = {
 type FormState = typeof EMPTY_FORM
 type ResumeSelection = { file: File; requestId: string }
 type SaveResult = { saved: true; attachment?: ApiApplication["resume_attachment"] } | { saved: false; error?: string }
-const maximumResumeSize = 5 * 1024 * 1024
 
 const maximumSalaryValue = 2_147_483_647
 
@@ -425,16 +423,10 @@ export function ApplicationBoard({
 
   function selectResume(file?: File) {
     setResumeSelection(undefined)
-    setResumeError("")
     setDialogError("")
-    if (!file) return
-    if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
-      setResumeError("Choose a PDF resume.")
-    } else if (!file.size || file.size > maximumResumeSize) {
-      setResumeError("Choose a nonempty PDF no larger than 5 MB.")
-    } else {
-      setResumeSelection({ file, requestId: crypto.randomUUID() })
-    }
+    const error = file ? validateResumePdfFile(file) : ""
+    setResumeError(error)
+    if (file && !error) setResumeSelection({ file, requestId: crypto.randomUUID() })
   }
 
   async function saveForm(form: FormState, existing?: Application) {

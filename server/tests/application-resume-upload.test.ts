@@ -170,7 +170,7 @@ it("reads linked attachment metadata and signs the original PDF for viewing and 
   mockAttachmentStorage.createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://example.test/signed" }, error: null });
 
   expect(await invoke(getApplicationResume, { id, mode: "metadata" })).toEqual({
-    status: 200, body: { attachment: { id: resumeId, filename, size: 123 } },
+    status: 200, body: { attachment: { id: resumeId, filename, size: 123 }, resume_version_id: resumeId },
   });
   expect(mockAttachmentStorage.createSignedUrl).not.toHaveBeenCalled();
   expect(await invoke(getApplicationResume, { id, mode: "view" }))
@@ -186,7 +186,7 @@ it("reads linked attachment metadata and signs the original PDF for viewing and 
 it("reports an empty attachment for applications without a linked PDF", async () => {
   database.applications.push({ id: requestId, user_id: "user-a", resume_version_id: null });
   expect(await invoke(getApplicationResume, { id: requestId, mode: "metadata" }))
-    .toEqual({ status: 200, body: { attachment: null } });
+    .toEqual({ status: 200, body: { attachment: null, resume_version_id: null } });
   expect(await invoke(getApplicationResume, { id: requestId, mode: "download" })).toMatchObject({ status: 404 });
   expect(await invoke(getApplicationResume, { id: "invalid", mode: "view" }))
     .toMatchObject({ status: 400, body: { error: "Invalid application ID" } });
