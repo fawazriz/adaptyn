@@ -12,6 +12,8 @@ CREATE TABLE applications (
   salary_min INTEGER,
   salary_max INTEGER,
   location VARCHAR,
+  work_type VARCHAR
+    CHECK (work_type IN ('remote', 'hybrid', 'in_person')),
   source VARCHAR DEFAULT 'other'
     CHECK (source IN ('linkedin','company','referral','other')),
   resume_version_id UUID,

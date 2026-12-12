@@ -35,6 +35,7 @@ interface ApiApplication {
   status: ApplicationStatus
   job_url: string | null
   reference_number: string | null
+  work_type: WorkType | null
   location?: string | null
   applied_date: string | null
   salary_min: number | null
@@ -55,6 +56,7 @@ function toApplication(app: ApiApplication): Application {
     dateApplied: app.applied_date ?? "",
     url: app.job_url ?? "",
     location: app.location ?? undefined,
+    workType: app.work_type ?? undefined,
     salary: app.salary_min ?? undefined,
     note: app.notes ?? undefined,
     createdAt: app.created_at ?? undefined,
@@ -171,7 +173,7 @@ function ApplicationForm({
             onChange={(e) => onChange({ workType: e.target.value as WorkType | "" })}
           >
             <option value="">Not specified</option>
-            <option value="in-person">In-person</option>
+            <option value="in_person">In-person</option>
             <option value="hybrid">Hybrid</option>
             <option value="remote">Remote</option>
           </select>
@@ -341,6 +343,7 @@ export function ApplicationBoard({
       company: form.company.trim(),
       role: form.role.trim(),
       reference_number: form.referenceNumber.trim() || null,
+      work_type: form.workType || null,
       job_url: form.url.trim() || null,
       status: form.status,
       applied_date: form.dateApplied || null,

@@ -3,6 +3,7 @@ import { app, asUser, database, databaseErrors, mockSupabase } from "./test-util
 
 const ownApplication = {
   id: "a-1", user_id: "user-a", company: "Acme", role: "Engineer", status: "saved", reference_number: "REQ-2027-001",
+  work_type: "in_person",
 };
 const otherApplication = { id: "b-1", user_id: "user-b", company: "Other", role: "Engineer", status: "saved" };
 
@@ -15,7 +16,7 @@ describe("job applications", () => {
     expect(response.body).toEqual({
       id: "applications-1", user_id: "user-a", company: "Acme", role: "Engineer",
       job_url: null, reference_number: null, status: "saved", applied_date: null, salary_min: null,
-      salary_max: null, location: null, source: "other", resume_version_id: null, notes: null,
+      salary_max: null, location: null, work_type: null, source: "other", resume_version_id: null, notes: null,
     });
     expect(database.applications).toEqual([response.body]);
   });
@@ -24,7 +25,7 @@ describe("job applications", () => {
     const body = {
       company: "Acme", role: "Engineer", job_url: "https://example.com/job", reference_number: "JR123456",
       status: "applied", applied_date: "2026-10-01", salary_min: 80000, salary_max: 100000,
-      location: "Toronto", source: "referral", resume_version_id: "resume-1", notes: "Contact recruiter",
+      location: "Toronto", work_type: "hybrid", source: "referral", resume_version_id: "resume-1", notes: "Contact recruiter",
     };
     const response = await request(app).post("/api/applications").set(asUser()).send(body);
     expect(response.status).toBe(201);
@@ -55,6 +56,32 @@ describe("job applications", () => {
     for (const response of [created, updated]) {
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: "Reference number must be a string or null" });
+    }
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+    expect(database.applications).toEqual([ownApplication]);
+  });
+
+  it.each(["remote", "hybrid", "in_person", null])("creates and retrieves work type %j", async (workType) => {
+    const created = await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", work_type: workType });
+    expect(created.status).toBe(201);
+    expect(created.body.work_type).toBe(workType);
+    expect(database.applications).toEqual([created.body]);
+
+    const retrieved = await request(app).get(`/api/applications/${created.body.id}`).set(asUser());
+    expect(retrieved.status).toBe(200);
+    expect(retrieved.body.work_type).toBe(workType);
+  });
+
+  it.each(["in-person", "onsite", "REMOTE", "", 1, false])("rejects invalid work type %j", async (workType) => {
+    database.applications.push({ ...ownApplication });
+    const created = await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", work_type: workType });
+    const updated = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ work_type: workType });
+    for (const response of [created, updated]) {
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain("Work type must be");
     }
     expect(mockSupabase.from).not.toHaveBeenCalled();
     expect(database.applications).toEqual([ownApplication]);
@@ -139,13 +166,26 @@ describe("job applications", () => {
     expect(database.applications).toEqual([response.body]);
   });
 
-  it("keeps the reference number when a status-only update omits it", async () => {
+  it("keeps the reference number and work type during a status-only update", async () => {
     database.applications.push({ ...ownApplication });
     const response = await request(app).put("/api/applications/a-1").set(asUser())
       .send({ status: "applied" });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...ownApplication, status: "applied" });
     expect(database.applications).toEqual([response.body]);
+  });
+
+  it.each(["remote", "hybrid", null])("updates or clears the work type to %j", async (workType) => {
+    database.applications.push({ ...ownApplication }, { ...otherApplication });
+    const response = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ work_type: workType });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ...ownApplication, work_type: workType });
+    expect(database.applications).toEqual([response.body, otherApplication]);
+
+    const retrieved = await request(app).get("/api/applications/a-1").set(asUser());
+    expect(retrieved.status).toBe(200);
+    expect(retrieved.body.work_type).toBe(workType);
   });
 
   it.each([{}, { company: "", role: null, job_url: false, status: "", applied_date: null }])(

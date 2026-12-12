@@ -6,7 +6,7 @@ export type ApplicationStatus =
   | "offer"
   | "rejected";
 
-export type WorkType = "in-person" | "hybrid" | "remote"
+export type WorkType = "in_person" | "hybrid" | "remote"
 
 export interface Application {
   id: string

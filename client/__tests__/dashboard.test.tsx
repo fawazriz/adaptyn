@@ -95,6 +95,10 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   const referenceInput = within(dialog).getByRole("textbox", { name: "Reference Number" })
   expect(referenceInput).toHaveAttribute("type", "text")
   fireEvent.change(referenceInput, { target: { value: "  00012345  " } })
+  const workType = within(dialog).getByRole("combobox", { name: "Work type" })
+  expect(workType).toHaveValue("")
+  expect(within(workType).getByRole("option", { name: "In-person" })).toHaveValue("in_person")
+  fireEvent.change(workType, { target: { value: "in_person" } })
 
   fetchMock.mockResolvedValueOnce({ ok: false })
   fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
@@ -106,6 +110,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
     json: async () => ({
       ...createRecord("created", "Example Corp", "applied", "2026-10-05T00:00:00Z"),
       reference_number: "00012345",
+      work_type: "in_person",
     }),
   })
   fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
@@ -117,6 +122,45 @@ it("updates totals only after the authenticated creation request succeeds", asyn
     method: "POST",
     body: expect.stringContaining('"reference_number":"00012345"'),
   }))
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: "in_person" })
+})
+
+it.each([
+  { savedType: "in_person", selection: "hybrid", workType: "hybrid", label: "Hybrid" },
+  { savedType: "remote", selection: "", workType: null, label: null },
+  { savedType: null, selection: "in_person", workType: "in_person", label: "In-person" },
+])("loads work type $savedType and saves $workType", async ({ savedType, selection, workType, label }) => {
+  const application = {
+    ...createRecord("first", "Acme", "saved", "2026-11-04T00:00:00Z"),
+    work_type: savedType,
+  }
+  respond([application])
+  window.history.replaceState(null, "", "/dashboard/applications")
+  render(<ApplicationsPage />)
+
+  await screen.findByRole("region", { name: "Application board" })
+  fireEvent.click(screen.getByRole("button", { name: "List" }))
+  fireEvent.click(screen.getByRole("button", { name: /Edit Software Engineer at Acme/ }))
+  const dialog = screen.getByRole("dialog", { name: "Edit application" })
+  const workTypeInput = within(dialog).getByRole("combobox", { name: "Work type" })
+  expect(workTypeInput).toHaveValue(savedType ?? "")
+  fireEvent.change(workTypeInput, { target: { value: selection } })
+
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ...application, work_type: workType }) })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/applications/first", expect.objectContaining({ method: "PUT" }))
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: workType })
+
+  fireEvent.click(screen.getByRole("button", { name: "Kanban" }))
+  fireEvent.click(screen.getByRole("button", { name: "Software Engineer Acme" }))
+  const details = within(screen.getByRole("dialog", { name: "Acme" }))
+  if (label) {
+    expect(details.getByText("Work type")).toBeVisible()
+    expect(details.getByText(label)).toBeVisible()
+  } else {
+    expect(details.queryByText("Work type")).toBeNull()
+  }
 })
 
 it("filters the applications list and reflects an edit in the Kanban view", async () => {

@@ -5,6 +5,14 @@ function isValidReferenceNumber(value: unknown): value is string | null | undefi
     return value === undefined || value === null || typeof value === "string";
 }
 
+type WorkType = "remote" | "hybrid" | "in_person";
+
+function isValidWorkType(value: unknown): value is WorkType | null | undefined {
+    return value === undefined || value === null || value === "remote" || value === "hybrid" || value === "in_person";
+}
+
+const invalidWorkType = { error: "Work type must be remote, hybrid, in_person, or null" };
+
 // List the signed-in user's applications.
 export async function getAllApplications(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
@@ -70,6 +78,7 @@ export async function createApplication(req: Request, res: Response) {
         salary_min,
         salary_max,
         location,
+        work_type,
         source,
         resume_version_id,
         notes,
@@ -82,6 +91,9 @@ export async function createApplication(req: Request, res: Response) {
     }
     if (!isValidReferenceNumber(reference_number)) {
         return res.status(400).json({ error: "Reference number must be a string or null" });
+    }
+    if (!isValidWorkType(work_type)) {
+        return res.status(400).json(invalidWorkType);
     }
 
     // Fill in defaults for missing application fields.
@@ -96,6 +108,7 @@ export async function createApplication(req: Request, res: Response) {
         salary_min: salary_min || null,
         salary_max: salary_max || null,
         location: location || null,
+        work_type: work_type ?? null,
         source: source || "other",
         resume_version_id: resume_version_id || null,
         notes: notes || null,
@@ -125,13 +138,17 @@ export async function updateApplication(req: Request, res: Response) {
         reference_number,
         status,
         applied_date,
+        work_type,
     } = req.body;
 
     if (!isValidReferenceNumber(reference_number)) {
         return res.status(400).json({ error: "Reference number must be a string or null" });
     }
+    if (!isValidWorkType(work_type)) {
+        return res.status(400).json(invalidWorkType);
+    }
 
-    // Build the update from fields that have a value.
+    // Build the update from supplied fields.
     const updates: Record<string, unknown> = {};
     if (company) updates.company = company;
     if (role) updates.role = role;
@@ -139,6 +156,7 @@ export async function updateApplication(req: Request, res: Response) {
     if (status) updates.status = status;
     if (applied_date) updates.applied_date = applied_date;
     if (reference_number !== undefined) updates.reference_number = reference_number?.trim() || null;
+    if (work_type !== undefined) updates.work_type = work_type;
 
 
     const { data, error } = await supabase

@@ -29,7 +29,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import type { Application, ApplicationStatus } from "@/components/dashboard/types"
+import type { Application, ApplicationStatus, WorkType } from "@/components/dashboard/types"
 import styles from "@/components/dashboard/dashboard.module.css"
 
 const STATUS_ORDER: ApplicationStatus[] = [
@@ -82,9 +82,9 @@ function tagClasses(tag: string): string {
   return "bg-muted text-muted-foreground border-border"
 }
 
-function workTypeLabel(w: string) {
-  if (w === "in-person") return "In-person"
-  return w.charAt(0).toUpperCase() + w.slice(1)
+function workTypeLabel(workType: WorkType) {
+  if (workType === "in_person") return "In-person"
+  return workType.charAt(0).toUpperCase() + workType.slice(1)
 }
 
 interface Props {
