@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { IconLayoutKanban, IconListDetails, IconPlus } from "@tabler/icons-react"
 import { ApplicationList } from "@/app/dashboard/applications/_components/ApplicationList"
+import { ApplicationResume } from "@/app/dashboard/applications/_components/ApplicationResume"
 import { DashboardOverview } from "@/app/dashboard/_components/DashboardOverview"
 import styles from "./dashboard.module.css"
 import { Button } from "@/components/ui/button"
@@ -650,6 +651,7 @@ export function ApplicationBoard({
             dateRequired={false}
             onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
           />
+          {editingApp && <ApplicationResume key={editingApp.id} applicationId={editingApp.id} />}
           {dialogError && <p role="alert" className={styles.dialogError}>{dialogError}</p>}
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => setEditingApp(null)}>

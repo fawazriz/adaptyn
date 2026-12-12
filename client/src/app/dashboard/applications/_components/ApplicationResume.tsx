@@ -94,7 +94,7 @@ export function ApplicationResume({ applicationId }: { applicationId: string }) 
     setCleanupWarning("")
 
     const expected = { expected_resume_version_id: details.resume_version_id }
-    const options: RequestInit = { method: action === "upload" ? "PUT" : "DELETE", credentials: "include" }
+    const options: RequestInit = { method: action === "upload" ? "PATCH" : "DELETE", credentials: "include" }
     if (action === "upload" && selection) {
       const fields = new FormData()
       fields.set("attachment", JSON.stringify(expected))

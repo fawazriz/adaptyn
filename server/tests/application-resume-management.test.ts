@@ -16,7 +16,7 @@ function seed({ linked = true, owner = "user-a" } = {}) {
 }
 
 function upload(expected: string | null, file = pdf, token: string | null = "token-user-a") {
-  const pending = request(app).put(url)
+  const pending = request(app).patch(url)
     .field("requestId", submitId)
     .field("attachment", JSON.stringify({ expected_resume_version_id: expected }))
     .attach("resume", file, { filename: "New Resume.pdf", contentType: "application/pdf" });
@@ -143,6 +143,21 @@ it("keeps the previous attachment and cleans up only the new upload when the dat
   expect(application.resume_version_id).toBe(previousId);
   expect(mockAttachmentStorage.remove).toHaveBeenCalledWith([mockAttachmentStorage.upload.mock.lastCall?.[0]]);
   expect(database.resumes.map(({ id }) => id)).toEqual([previousId]);
+});
+
+it("reports missing attachment setup and cleans up the unlinked upload", async () => {
+  const application = seed();
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  mockAttachmentRpc.mockResolvedValueOnce({ status: 404, error: { code: "PGRST202", details: "Internal database details" } });
+  try {
+    const response = await upload(previousId).expect(503);
+    expect(response.body.error).toContain("Apply migration 007 or reload the Supabase schema cache");
+    expect(warn).toHaveBeenCalledWith("Application resume link failed", { status: 404, code: "PGRST202" });
+    expect(application.resume_version_id).toBe(previousId);
+    expect(mockAttachmentStorage.remove).toHaveBeenCalledWith([mockAttachmentStorage.upload.mock.lastCall?.[0]]);
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 it.each(["replace", "remove"])("reports cleanup failure after a successful %s and keeps metadata for cleanup", async (action) => {

@@ -20,7 +20,7 @@ afterAll(() => {
   globalThis.fetch = originalFetch
 })
 
-async function openDetails({ linked = true, downloadMissing = false, cleanupWarning = "", mutationError = "" } = {}) {
+async function openDetails({ linked = true, downloadMissing = false, cleanupWarning = "", mutationError = "", edit = false } = {}) {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === "/api/profiles") return { ok: true, json: async () => ({ full_name: "Test User" }) }
     if (url === "/api/applications") {
@@ -42,7 +42,7 @@ async function openDetails({ linked = true, downloadMissing = false, cleanupWarn
     if (url === `${resumeUrl}?mode=download`) {
       return downloadMissing ? { ok: false, status: 404 } : { ok: true, json: async () => ({ url: signedUrl }) }
     }
-    if (url === resumeUrl && (init?.method === "PUT" || init?.method === "DELETE")) {
+    if (url === resumeUrl && (init?.method === "PATCH" || init?.method === "DELETE")) {
       if (mutationError) return { ok: false, status: 502, json: async () => ({ error: mutationError }) }
       const removing = init.method === "DELETE"
       return {
@@ -58,6 +58,11 @@ async function openDetails({ linked = true, downloadMissing = false, cleanupWarn
   render(<ApplicationsPage />)
   const card = await screen.findByRole("button", { name: "Engineer Acme" })
   expect(fetchMock).not.toHaveBeenCalledWith(`${resumeUrl}?mode=metadata`, expect.anything())
+  if (edit) {
+    fireEvent.click(screen.getByRole("button", { name: "List" }))
+    fireEvent.click(screen.getByRole("button", { name: "Edit Engineer at Acme" }))
+    return within(screen.getByRole("dialog", { name: "Edit application" }))
+  }
   fireEvent.click(card)
   return within(screen.getByRole("dialog", { name: "Acme" }))
 }
@@ -77,6 +82,24 @@ it("shows the saved filename, opens View in a new tab, and starts the private do
   await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
   expect(click.mock.contexts[0]).toHaveAttribute("href", signedUrl)
   expect(fetchMock).toHaveBeenCalledWith(`${resumeUrl}?mode=download`, expect.objectContaining({ credentials: "include" }))
+})
+
+it("shows and manages an attached resume from Edit Application without losing field edits", async () => {
+  const edit = await openDetails({ edit: true })
+  const location = edit.getByRole("textbox", { name: "Location" })
+  fireEvent.change(location, { target: { value: "Toronto, ON" } })
+  expect(await edit.findByText("Original resume.pdf")).toBeVisible()
+  expect(edit.getByRole("link", { name: "View Resume" })).toHaveAttribute("href", `${resumeUrl}?mode=view`)
+  expect(edit.getByRole("button", { name: "Download Resume" })).toBeVisible()
+  expect(edit.getByRole("button", { name: "Replace Resume" })).toBeVisible()
+
+  fireEvent.click(edit.getByRole("button", { name: "Remove Resume" }))
+  const confirmation = within(screen.getByRole("dialog", { name: "Remove resume" }))
+  fireEvent.click(confirmation.getByRole("button", { name: "Confirm removal" }))
+  expect(await edit.findByText("No resume attached.")).toBeVisible()
+  expect(edit.getByRole("button", { name: "Attach Resume" })).toBeVisible()
+  expect(location).toHaveValue("Toronto, ON")
+  expect(edit.getByRole("button", { name: "Save changes" })).toBeEnabled()
 })
 
 it("shows an empty state and an attach action when none is linked", async () => {
@@ -104,14 +127,14 @@ it.each([true, false])("confirms a PDF upload for an application linked=%s", asy
   fireEvent.change(details.getByLabelText("Choose a PDF resume"), { target: { files: [replacementPdf] } })
   const confirmation = within(screen.getByRole("dialog", { name: linked ? "Replace resume" : "Attach resume" }))
   expect(confirmation.getByText(replacementPdf.name)).toBeVisible()
-  expect(fetchMock).not.toHaveBeenCalledWith(resumeUrl, expect.objectContaining({ method: "PUT" }))
+  expect(fetchMock).not.toHaveBeenCalledWith(resumeUrl, expect.objectContaining({ method: "PATCH" }))
   fireEvent.click(confirmation.getByRole("button", { name: linked ? "Confirm replacement" : "Confirm attachment" }))
 
   expect(await details.findByText(linked ? "Resume replaced." : "Resume attached.")).toBeVisible()
   expect(details.getByText(replacementPdf.name)).toBeVisible()
   expect(details.getByRole("link", { name: "View Resume" })).toHaveAttribute("href", `${resumeUrl}?mode=view`)
   const options = fetchMock.mock.lastCall?.[1]
-  expect(options.method).toBe("PUT")
+  expect(options.method).toBe("PATCH")
   expect(options.body.get("resume")).toBe(replacementPdf)
   expect(JSON.parse(options.body.get("attachment"))).toEqual({ expected_resume_version_id: linked ? "resume-id" : null })
 })
@@ -124,7 +147,7 @@ it("cancels a replacement without uploading or changing the displayed resume", a
   fireEvent.click(confirmation.getByRole("button", { name: "Cancel" }))
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Replace resume" })).toBeNull())
   expect(details.getByText("Original resume.pdf")).toBeVisible()
-  expect(fetchMock).not.toHaveBeenCalledWith(resumeUrl, expect.objectContaining({ method: "PUT" }))
+  expect(fetchMock).not.toHaveBeenCalledWith(resumeUrl, expect.objectContaining({ method: "PATCH" }))
 })
 
 it("confirms removal and reports an independent cleanup failure", async () => {

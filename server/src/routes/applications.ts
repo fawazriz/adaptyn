@@ -19,7 +19,7 @@ applicationRouter.get("/:id", getApplicationById);
 applicationRouter.get("/:id/resume", getApplicationResume);
 applicationRouter.get("/category/:category", getApplicationByCategory);
 applicationRouter.post("/", parseApplicationUpload, createApplication);
-applicationRouter.put("/:id/resume", parseAttachmentUpload, changeApplicationResume);
+applicationRouter.patch("/:id/resume", parseAttachmentUpload, changeApplicationResume);
 applicationRouter.delete("/:id/resume", changeApplicationResume);
 applicationRouter.put("/:id", updateApplication);
 applicationRouter.delete("/:id", deleteApplication);

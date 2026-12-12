@@ -42,8 +42,8 @@ export async function changeApplicationResume(req: Request, res: Response) {
         return res.status(400).json({ error: "Invalid attachment identifier" });
     }
     const expectedId = submittedId?.toLowerCase() ?? null;
-    const upload = req.method === "PUT" ? res.locals.resumeUpload as ResumeUpload | undefined : undefined;
-    if (req.method === "PUT" && !upload) return res.status(400).json({ error: "Choose a PDF resume." });
+    const upload = req.method === "PATCH" ? res.locals.resumeUpload as ResumeUpload | undefined : undefined;
+    if (req.method === "PATCH" && !upload) return res.status(400).json({ error: "Choose a PDF resume." });
     const newId = upload ? uuidv5(`${user.id}:${id.toLowerCase()}:${upload.requestId}`, uuidv5.URL) : null;
     const metadata = upload ? resumeUploadMetadata(upload) : null;
     const attachment = newId && metadata ? attachmentMetadata(newId, metadata) : null;
@@ -102,12 +102,19 @@ export async function changeApplicationResume(req: Request, res: Response) {
         if (saved.data && (saved.data.resume_version_id ?? null) === newId && (!newId || await replayMatches(newId))) {
             return reply(saved.data);
         }
+        const code = result.error?.code;
+        if (code !== "PT404" && code !== "PT409") {
+            console.warn("Application resume link failed", { status: result.status, code });
+        }
         if (saved.error || !databaseRejectedResumeWrite(result)) return res.status(503).json({ error: uncertain });
         if (objectKey && !await removeStoredPdf(supabase, objectKey).catch(() => false)) {
             return res.status(502).json({ error: "The attachment was not changed, and the unused upload could not be cleaned up." });
         }
-        if (result.error?.code === "PT404") return res.status(404).json({ error: "Application or PDF attachment not found." });
-        if (result.error?.code === "PT409") return res.status(409).json({ error: conflict });
+        if (code === "PT404") return res.status(404).json({ error: "Application or PDF attachment not found." });
+        if (code === "PT409") return res.status(409).json({ error: conflict });
+        if (code === "PGRST202") {
+            return res.status(503).json({ error: "Resume attachment setup is missing. Apply migration 007 or reload the Supabase schema cache, then try again." });
+        }
         return res.status(502).json({ error: "Couldn’t change the attachment. The current attachment was kept." });
     } catch {
         return res.status(503).json({ error: uncertain });
