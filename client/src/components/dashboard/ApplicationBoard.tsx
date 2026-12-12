@@ -34,6 +34,7 @@ interface ApiApplication {
   role: string
   status: ApplicationStatus
   job_url: string | null
+  reference_number: string | null
   location?: string | null
   applied_date: string | null
   salary_min: number | null
@@ -48,6 +49,7 @@ function toApplication(app: ApiApplication): Application {
   return {
     id: app.id,
     company: app.company,
+    referenceNumber: app.reference_number ?? undefined,
     role: app.role,
     status: app.status,
     dateApplied: app.applied_date ?? "",
@@ -99,7 +101,7 @@ type FormState = typeof EMPTY_FORM
  * ApplicationForm
  *
  * Reusable form component for adding or editing job applications.
- * Renders form fields for company, role, work type, salary, URL, date applied, and status.
+ * Renders form fields for company, reference number, role, work type, salary, URL, date applied, and status.
  * Used in both the "Add Application" and "Edit Application" dialogs.
  *
  * @param form - Current form state object
@@ -116,7 +118,7 @@ function ApplicationForm({
 }) {
   return (
     <div className="space-y-4 py-1">
-      {/* Company + Reference # */}
+      {/* Company + reference number */}
       <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_9rem] gap-3 items-end">
         <div className="space-y-1.5">
           <Label htmlFor="f-company">
@@ -131,10 +133,11 @@ function ApplicationForm({
         </div>
         <div className="space-y-1.5 min-w-0">
           <Label htmlFor="f-ref" className="text-muted-foreground">
-            Reference #
+            Reference Number
           </Label>
           <Input
             id="f-ref"
+            type="text"
             placeholder="REQ-1234"
             value={form.referenceNumber}
             onChange={(e) => onChange({ referenceNumber: e.target.value })}
@@ -337,6 +340,7 @@ export function ApplicationBoard({
     const saved = await saveApplication({
       company: form.company.trim(),
       role: form.role.trim(),
+      reference_number: form.referenceNumber.trim() || null,
       job_url: form.url.trim() || null,
       status: form.status,
       applied_date: form.dateApplied || null,

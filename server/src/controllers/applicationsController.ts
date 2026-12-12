@@ -1,6 +1,10 @@
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 
+function isValidReferenceNumber(value: unknown): value is string | null | undefined {
+    return value === undefined || value === null || typeof value === "string";
+}
+
 // List the signed-in user's applications.
 export async function getAllApplications(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
@@ -60,6 +64,7 @@ export async function createApplication(req: Request, res: Response) {
         company,
         role,
         job_url,
+        reference_number,
         status,
         applied_date,
         salary_min,
@@ -75,6 +80,9 @@ export async function createApplication(req: Request, res: Response) {
             error: "Company and role are required",
         });
     }
+    if (!isValidReferenceNumber(reference_number)) {
+        return res.status(400).json({ error: "Reference number must be a string or null" });
+    }
 
     // Fill in defaults for missing application fields.
     const application = {
@@ -82,6 +90,7 @@ export async function createApplication(req: Request, res: Response) {
         company,
         role,
         job_url: job_url || null,
+        reference_number: reference_number?.trim() || null,
         status: status || "saved",
         applied_date: applied_date || null,
         salary_min: salary_min || null,
@@ -113,9 +122,14 @@ export async function updateApplication(req: Request, res: Response) {
         company,
         role,
         job_url,
+        reference_number,
         status,
         applied_date,
     } = req.body;
+
+    if (!isValidReferenceNumber(reference_number)) {
+        return res.status(400).json({ error: "Reference number must be a string or null" });
+    }
 
     // Build the update from fields that have a value.
     const updates: Record<string, unknown> = {};
@@ -124,6 +138,7 @@ export async function updateApplication(req: Request, res: Response) {
     if (job_url) updates.job_url = job_url;
     if (status) updates.status = status;
     if (applied_date) updates.applied_date = applied_date;
+    if (reference_number !== undefined) updates.reference_number = reference_number?.trim() || null;
 
 
     const { data, error } = await supabase

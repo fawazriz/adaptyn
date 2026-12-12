@@ -177,7 +177,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
               <DetailField icon={<IconCurrencyDollar size={13} />} label="Salary" value={`$${app.salary}k`} />
             )}
             {app.referenceNumber && (
-              <DetailField icon={<IconHash size={13} />} label="Reference #" value={app.referenceNumber} mono />
+              <DetailField icon={<IconHash size={13} />} label="Reference Number" value={app.referenceNumber} mono />
             )}
             <DetailField icon={<IconBuilding size={13} />} label="Company" value={app.company} />
             <DetailField icon={<IconBriefcase size={13} />} label="Role" value={app.role} />

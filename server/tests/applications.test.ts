@@ -1,7 +1,9 @@
 import request from "supertest";
 import { app, asUser, database, databaseErrors, mockSupabase } from "./test-utils";
 
-const ownApplication = { id: "a-1", user_id: "user-a", company: "Acme", role: "Engineer", status: "saved" };
+const ownApplication = {
+  id: "a-1", user_id: "user-a", company: "Acme", role: "Engineer", status: "saved", reference_number: "REQ-2027-001",
+};
 const otherApplication = { id: "b-1", user_id: "user-b", company: "Other", role: "Engineer", status: "saved" };
 
 // Check application routes with data owned by two users.
@@ -12,7 +14,7 @@ describe("job applications", () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       id: "applications-1", user_id: "user-a", company: "Acme", role: "Engineer",
-      job_url: null, status: "saved", applied_date: null, salary_min: null,
+      job_url: null, reference_number: null, status: "saved", applied_date: null, salary_min: null,
       salary_max: null, location: null, source: "other", resume_version_id: null, notes: null,
     });
     expect(database.applications).toEqual([response.body]);
@@ -20,7 +22,7 @@ describe("job applications", () => {
 
   it("persists all supported optional creation fields", async () => {
     const body = {
-      company: "Acme", role: "Engineer", job_url: "https://example.com/job",
+      company: "Acme", role: "Engineer", job_url: "https://example.com/job", reference_number: "JR123456",
       status: "applied", applied_date: "2026-10-01", salary_min: 80000, salary_max: 100000,
       location: "Toronto", source: "referral", resume_version_id: "resume-1", notes: "Contact recruiter",
     };
@@ -28,6 +30,34 @@ describe("job applications", () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ id: "applications-1", user_id: "user-a", ...body });
     expect(database.applications).toEqual([response.body]);
+  });
+
+  it.each([
+    ["  00012345  ", "00012345"], ["", null], ["  ", null], [null, null],
+  ])("creates and retrieves a normalized reference number from %j", async (input, expected) => {
+    const created = await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", reference_number: input });
+    expect(created.status).toBe(201);
+    expect(created.body.reference_number).toBe(expected);
+    expect(database.applications[0]?.reference_number).toBe(expected);
+
+    const retrieved = await request(app).get(`/api/applications/${created.body.id}`).set(asUser());
+    expect(retrieved.status).toBe(200);
+    expect(retrieved.body.reference_number).toBe(expected);
+  });
+
+  it.each([[12345], [false], [{}], [[]]])("rejects a non-string reference number: %j", async (value) => {
+    database.applications.push({ ...ownApplication });
+    const created = await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", reference_number: value });
+    const updated = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ reference_number: value });
+    for (const response of [created, updated]) {
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: "Reference number must be a string or null" });
+    }
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+    expect(database.applications).toEqual([ownApplication]);
   });
 
   it.each([
@@ -90,12 +120,32 @@ describe("job applications", () => {
   it("updates every supported field without changing ownership or unrelated data", async () => {
     database.applications.push({ ...ownApplication, notes: "Keep" }, { ...otherApplication });
     const updates = { company: "New Co", role: "Senior Engineer", job_url: "https://example.com/new",
-      status: "interview", applied_date: "2026-10-02" };
+      status: "interview", applied_date: "2026-10-02", reference_number: "JR123456" };
     const response = await request(app).put("/api/applications/a-1").set(asUser())
       .send({ ...updates, user_id: "user-b", id: "hijack", notes: "Ignored" });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...ownApplication, notes: "Keep", ...updates });
     expect(database.applications).toEqual([response.body, otherApplication]);
+  });
+
+  it.each([
+    ["  00012345  ", "00012345"], ["", null], ["  ", null], [null, null],
+  ])("updates or clears the reference number from %j", async (input, expected) => {
+    database.applications.push({ ...ownApplication });
+    const response = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ reference_number: input });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ...ownApplication, reference_number: expected });
+    expect(database.applications).toEqual([response.body]);
+  });
+
+  it("keeps the reference number when a status-only update omits it", async () => {
+    database.applications.push({ ...ownApplication });
+    const response = await request(app).put("/api/applications/a-1").set(asUser())
+      .send({ status: "applied" });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ...ownApplication, status: "applied" });
+    expect(database.applications).toEqual([response.body]);
   });
 
   it.each([{}, { company: "", role: null, job_url: false, status: "", applied_date: null }])(

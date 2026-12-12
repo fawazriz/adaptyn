@@ -5,7 +5,8 @@ CREATE TABLE applications (
   company VARCHAR NOT NULL,
   role VARCHAR NOT NULL,
   job_url VARCHAR,
-  status VARCHAR DEFAULT 'saved' 
+  reference_number VARCHAR,
+  status VARCHAR DEFAULT 'saved'
     CHECK (status IN ('saved','applied','phone_screen','interview','offer','rejected')),
   applied_date DATE,
   salary_min INTEGER,
