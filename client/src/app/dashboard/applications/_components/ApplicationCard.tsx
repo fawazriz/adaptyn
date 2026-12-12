@@ -87,6 +87,12 @@ function workTypeLabel(workType: WorkType) {
   return workType.charAt(0).toUpperCase() + workType.slice(1)
 }
 
+function salaryLabel(min?: number, max?: number) {
+  if (min != null && max != null) return `$${min}k–$${max}k`
+  if (min != null) return `From $${min}k`
+  if (max != null) return `Up to $${max}k`
+}
+
 interface Props {
   app: Application
   onMoveNext: (id: string) => void
@@ -98,6 +104,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
   const currentIdx = STATUS_ORDER.indexOf(app.status)
   const canMoveNext = currentIdx < STATUS_ORDER.length - 1
   const nextLabel = NEXT_STAGE_LABEL[app.status]
+  const salary = salaryLabel(app.salaryMin, app.salaryMax)
 
   return (
     <Dialog>
@@ -173,8 +180,8 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
             {app.workType && (
               <DetailField icon={<IconMapPin size={13} />} label="Work type" value={workTypeLabel(app.workType)} />
             )}
-            {app.salary != null && (
-              <DetailField icon={<IconCurrencyDollar size={13} />} label="Salary" value={`$${app.salary}k`} />
+            {salary && (
+              <DetailField icon={<IconCurrencyDollar size={13} />} label="Salary" value={salary} />
             )}
             {app.referenceNumber && (
               <DetailField icon={<IconHash size={13} />} label="Reference Number" value={app.referenceNumber} mono />

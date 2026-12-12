@@ -102,6 +102,17 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   expect(workType).toHaveValue("")
   expect(within(workType).getByRole("option", { name: "In-person" })).toHaveValue("in_person")
   fireEvent.change(workType, { target: { value: "in_person" } })
+  const minimumSalary = within(dialog).getByRole("spinbutton", { name: "Minimum Salary (k)" })
+  const maximumSalary = within(dialog).getByRole("spinbutton", { name: "Maximum Salary (k)" })
+  const addApplication = within(dialog).getByRole("button", { name: "Add application" })
+  expect(minimumSalary).toHaveValue(null)
+  expect(maximumSalary).toHaveValue(null)
+  fireEvent.change(minimumSalary, { target: { value: "80" } })
+  fireEvent.change(maximumSalary, { target: { value: "70" } })
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("Minimum salary must be less than or equal to maximum salary")
+  expect(addApplication).toBeDisabled()
+  fireEvent.change(maximumSalary, { target: { value: "120" } })
+  expect(addApplication).toBeEnabled()
 
   fetchMock.mockResolvedValueOnce({ ok: false })
   fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
@@ -116,6 +127,8 @@ it("updates totals only after the authenticated creation request succeeds", asyn
       work_type: "in_person",
       location: "Toronto, ON",
       notes,
+      salary_min: 80,
+      salary_max: 120,
     }),
   })
   fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
@@ -127,7 +140,56 @@ it("updates totals only after the authenticated creation request succeeds", asyn
     method: "POST",
     body: expect.stringContaining('"reference_number":"00012345"'),
   }))
-  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({ work_type: "in_person", location: "Toronto, ON", notes })
+  expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({
+    work_type: "in_person", location: "Toronto, ON", notes, salary_min: 80, salary_max: 120,
+  })
+})
+
+it.each([
+  { before: [80, 120], after: [90, 130], patch: { salary_min: 90, salary_max: 130 }, label: "$90k–$130k" },
+  { before: [80, 120], after: [0, null], patch: { salary_min: 0, salary_max: null }, label: "From $0k" },
+  { before: [80, 120], after: [null, 120], patch: { salary_min: null }, label: "Up to $120k" },
+  { before: [80, 120], after: [null, null], patch: { salary_min: null, salary_max: null }, label: null },
+  { before: [null, null], after: [80, null], patch: { salary_min: 80 }, label: "From $80k" },
+  { before: [95, null], after: [95, null], patch: {}, label: "From $95k" },
+])("prepopulates the salary and sends only changed bounds: $patch", async ({ before, after, patch, label }) => {
+  const application = {
+    ...createRecord("first", "Acme", "saved", "2026-11-04T00:00:00Z"),
+    salary_min: before[0],
+    salary_max: before[1],
+  }
+  respond([application])
+  render(<ApplicationsPage />)
+
+  await screen.findByRole("region", { name: "Application board" })
+  fireEvent.click(screen.getByRole("button", { name: "List" }))
+  fireEvent.click(screen.getByRole("button", { name: /Edit Software Engineer at Acme/ }))
+  const dialog = screen.getByRole("dialog", { name: "Edit application" })
+  const minimumSalary = within(dialog).getByRole("spinbutton", { name: "Minimum Salary (k)" })
+  const maximumSalary = within(dialog).getByRole("spinbutton", { name: "Maximum Salary (k)" })
+  expect(minimumSalary).toHaveValue(before[0])
+  expect(maximumSalary).toHaveValue(before[1])
+  fireEvent.change(minimumSalary, { target: { value: after[0]?.toString() ?? "" } })
+  fireEvent.change(maximumSalary, { target: { value: after[1]?.toString() ?? "" } })
+
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({
+    ...application, salary_min: after[0], salary_max: after[1],
+  }) })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const payload = JSON.parse(fetchMock.mock.lastCall?.[1].body)
+  expect(payload.salary_min).toBe(patch.salary_min)
+  expect(payload.salary_max).toBe(patch.salary_max)
+
+  fireEvent.click(screen.getByRole("button", { name: "Kanban" }))
+  fireEvent.click(screen.getByRole("button", { name: "Software Engineer Acme" }))
+  const details = within(screen.getByRole("dialog", { name: "Acme" }))
+  if (label) {
+    expect(details.getByText("Salary")).toBeVisible()
+    expect(details.getByText(label)).toBeVisible()
+  } else {
+    expect(details.queryByText("Salary")).toBeNull()
+  }
 })
 
 it.each([

@@ -40,6 +40,7 @@ interface ApiApplication {
   location: string | null
   applied_date: string | null
   salary_min: number | null
+  salary_max: number | null
   notes: string | null
   created_at: string | null
   updated_at?: string | null
@@ -58,7 +59,8 @@ function toApplication(app: ApiApplication): Application {
     url: app.job_url ?? "",
     location: app.location ?? undefined,
     workType: app.work_type ?? undefined,
-    salary: app.salary_min ?? undefined,
+    salaryMin: app.salary_min ?? undefined,
+    salaryMax: app.salary_max ?? undefined,
     note: app.notes ?? undefined,
     createdAt: app.created_at ?? undefined,
     updatedAt: app.updated_at ?? undefined,
@@ -91,7 +93,8 @@ const EMPTY_FORM = {
   role: "",
   location: "",
   workType: "" as WorkType | "",
-  salary: "",
+  salaryMin: "",
+  salaryMax: "",
   url: "",
   notes: "",
   dateApplied: today(),
@@ -99,6 +102,27 @@ const EMPTY_FORM = {
 }
 
 type FormState = typeof EMPTY_FORM
+
+const maximumSalaryValue = 2_147_483_647
+
+function salaryValues(form: FormState) {
+  // Send the entered thousands directly, matching the existing salary field.
+  return {
+    salary_min: form.salaryMin === "" ? null : Number(form.salaryMin),
+    salary_max: form.salaryMax === "" ? null : Number(form.salaryMax),
+  }
+}
+
+function salaryValidationError({ salary_min, salary_max }: ReturnType<typeof salaryValues>, existing?: Application) {
+  if (existing && salary_min === (existing.salaryMin ?? null) && salary_max === (existing.salaryMax ?? null)) return ""
+  if ([salary_min, salary_max].some((amount) => amount != null && (
+    !Number.isInteger(amount) || amount < 0 || amount > maximumSalaryValue
+  ))) return "Enter non-negative whole numbers within the allowed range."
+  if (salary_min != null && salary_max != null && salary_min > salary_max) {
+    return "Minimum salary must be less than or equal to maximum salary."
+  }
+  return ""
+}
 
 // ─── Reusable form fields ─────────────────────────────────────────────────────
 
@@ -116,9 +140,11 @@ function ApplicationForm({
   form,
   onChange,
   dateRequired = true,
+  salaryError,
 }: {
   form: FormState
   dateRequired?: boolean
+  salaryError: string
   onChange: (patch: Partial<FormState>) => void
 }) {
   return (
@@ -173,43 +199,53 @@ function ApplicationForm({
         />
       </div>
 
-      {/* Work type + Salary */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="f-worktype" className="text-muted-foreground">
-            Work type
-          </Label>
-          <select
-            id="f-worktype"
-            className={selectCls}
-            value={form.workType}
-            onChange={(e) => onChange({ workType: e.target.value as WorkType | "" })}
-          >
-            <option value="">Not specified</option>
-            <option value="in_person">In-person</option>
-            <option value="hybrid">Hybrid</option>
-            <option value="remote">Remote</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-salary" className="text-muted-foreground">
-            Salary (k)
-          </Label>
-          <div className="relative">
+      <div className="space-y-1.5">
+        <Label htmlFor="f-worktype" className="text-muted-foreground">Work type</Label>
+        <select
+          id="f-worktype"
+          className={selectCls}
+          value={form.workType}
+          onChange={(e) => onChange({ workType: e.target.value as WorkType | "" })}
+        >
+          <option value="">Not specified</option>
+          <option value="in_person">In-person</option>
+          <option value="hybrid">Hybrid</option>
+          <option value="remote">Remote</option>
+        </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="f-salary-min" className="text-muted-foreground">Minimum Salary (k)</Label>
             <Input
-              id="f-salary"
+              id="f-salary-min"
               type="number"
-              placeholder="95"
+              placeholder="80"
               min={0}
-              value={form.salary}
-              onChange={(e) => onChange({ salary: e.target.value })}
-              className="pr-6"
+              max={maximumSalaryValue}
+              value={form.salaryMin}
+              onChange={(e) => onChange({ salaryMin: e.target.value })}
+              aria-invalid={Boolean(salaryError)}
+              aria-describedby={salaryError ? "f-salary-error" : undefined}
             />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
-              k
-            </span>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="f-salary-max" className="text-muted-foreground">Maximum Salary (k)</Label>
+            <Input
+              id="f-salary-max"
+              type="number"
+              placeholder="120"
+              min={0}
+              max={maximumSalaryValue}
+              value={form.salaryMax}
+              onChange={(e) => onChange({ salaryMax: e.target.value })}
+              aria-invalid={Boolean(salaryError)}
+              aria-describedby={salaryError ? "f-salary-error" : undefined}
+            />
           </div>
         </div>
+        {salaryError && <p id="f-salary-error" role="alert" className={styles.dialogError}>{salaryError}</p>}
       </div>
 
       {/* URL */}
@@ -359,8 +395,9 @@ export function ApplicationBoard({
     }
   }
 
-  async function saveForm(form: FormState, id?: string) {
-    if (!isFormValid(form, !id) || savingRef.current) return
+  async function saveForm(form: FormState, existing?: Application) {
+    const { salary_min, salary_max } = salaryValues(form)
+    if (!isFormValid(form, !existing) || salaryValidationError({ salary_min, salary_max }, existing) || savingRef.current) return
     setDialogError("")
     const saved = await saveApplication({
       company: form.company.trim(),
@@ -372,11 +409,12 @@ export function ApplicationBoard({
       notes: form.notes.trim() ? form.notes : null,
       status: form.status,
       applied_date: form.dateApplied || null,
-      salary_min: form.salary ? Number(form.salary) : null,
-    }, id)
+      ...(!existing || salary_min !== (existing.salaryMin ?? null) ? { salary_min } : {}),
+      ...(!existing || salary_max !== (existing.salaryMax ?? null) ? { salary_max } : {}),
+    }, existing?.id)
     if (!saved) {
-      setDialogError(id ? "Couldn’t save your changes. Try again." : "Couldn’t add this application. Try again.")
-    } else if (id) {
+      setDialogError(existing ? "Couldn’t save your changes. Try again." : "Couldn’t add this application. Try again.")
+    } else if (existing) {
       setEditingApp(null)
     } else {
       onAddOpenChange(false)
@@ -392,7 +430,8 @@ export function ApplicationBoard({
       role: app.role,
       location: app.location ?? "",
       workType: app.workType ?? "",
-      salary: app.salary?.toString() ?? "",
+      salaryMin: app.salaryMin?.toString() ?? "",
+      salaryMax: app.salaryMax?.toString() ?? "",
       url: app.url ?? "",
       notes: app.note ?? "",
       dateApplied: app.dateApplied,
@@ -425,6 +464,8 @@ export function ApplicationBoard({
   }
 
   const visibleApplications = applications.filter(({ id }) => !hiddenIds.includes(id))
+  const addSalaryError = salaryValidationError(salaryValues(addForm))
+  const editSalaryError = salaryValidationError(salaryValues(editForm), editingApp ?? undefined)
 
   return (
     <>
@@ -506,6 +547,7 @@ export function ApplicationBoard({
           </DialogHeader>
           <ApplicationForm
             form={addForm}
+            salaryError={addSalaryError}
             onChange={(patch) => setAddForm((f) => ({ ...f, ...patch }))}
           />
           {dialogError && <p role="alert" className={styles.dialogError}>{dialogError}</p>}
@@ -515,7 +557,7 @@ export function ApplicationBoard({
             </Button>
             <Button
               onClick={() => saveForm(addForm)}
-              disabled={saving || !isFormValid(addForm)}
+              disabled={saving || Boolean(addSalaryError) || !isFormValid(addForm)}
               className={styles.primary}
             >
               {saving ? "Adding…" : "Add application"}
@@ -538,6 +580,7 @@ export function ApplicationBoard({
           </DialogHeader>
           <ApplicationForm
             form={editForm}
+            salaryError={editSalaryError}
             dateRequired={false}
             onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
           />
@@ -548,9 +591,9 @@ export function ApplicationBoard({
             </Button>
             <Button
               onClick={() => {
-                if (editingApp) void saveForm(editForm, editingApp.id)
+                if (editingApp) void saveForm(editForm, editingApp)
               }}
-              disabled={saving || !isFormValid(editForm, false)}
+              disabled={saving || Boolean(editSalaryError) || !isFormValid(editForm, false)}
               className={styles.primary}
             >
               {saving ? "Saving…" : "Save changes"}

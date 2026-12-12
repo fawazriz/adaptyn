@@ -13,6 +13,18 @@ function isValidWorkType(value: unknown): value is WorkType | null | undefined {
 
 const invalidWorkType = { error: "Work type must be remote, hybrid, in_person, or null" };
 
+const invalidSalary = { error: "Salaries must be non-negative integers or null" };
+const invalidSalaryRange = { error: "Minimum salary must be less than or equal to maximum salary" };
+
+function isOptionalSalary(value: unknown): value is number | null | undefined {
+    return value == null || (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2_147_483_647);
+}
+
+function salaryUpdateFilter(min?: number | null, max?: number | null) {
+    if (min != null && max === undefined) return `salary_max.is.null,salary_max.gte.${min}`;
+    if (max != null && min === undefined) return `salary_min.is.null,salary_min.lte.${max}`;
+}
+
 // List the signed-in user's applications.
 export async function getAllApplications(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
@@ -101,6 +113,12 @@ export async function createApplication(req: Request, res: Response) {
     if (!isOptionalString(notes)) {
         return res.status(400).json({ error: "Notes must be a string or null" });
     }
+    if (!isOptionalSalary(salary_min) || !isOptionalSalary(salary_max)) {
+        return res.status(400).json(invalidSalary);
+    }
+    if (salary_min != null && salary_max != null && salary_min > salary_max) {
+        return res.status(400).json(invalidSalaryRange);
+    }
 
     // Fill in defaults for missing application fields.
     const application = {
@@ -111,8 +129,8 @@ export async function createApplication(req: Request, res: Response) {
         reference_number: reference_number?.trim() || null,
         status: status || "saved",
         applied_date: applied_date || null,
-        salary_min: salary_min || null,
-        salary_max: salary_max || null,
+        salary_min: salary_min ?? null,
+        salary_max: salary_max ?? null,
         location: location?.trim() || null,
         work_type: work_type ?? null,
         source: source || "other",
@@ -144,6 +162,8 @@ export async function updateApplication(req: Request, res: Response) {
         reference_number,
         status,
         applied_date,
+        salary_min,
+        salary_max,
         location,
         work_type,
         notes,
@@ -161,6 +181,12 @@ export async function updateApplication(req: Request, res: Response) {
     if (!isOptionalString(notes)) {
         return res.status(400).json({ error: "Notes must be a string or null" });
     }
+    if (!isOptionalSalary(salary_min) || !isOptionalSalary(salary_max)) {
+        return res.status(400).json(invalidSalary);
+    }
+    if (salary_min != null && salary_max != null && salary_min > salary_max) {
+        return res.status(400).json(invalidSalaryRange);
+    }
 
     // Build the update from supplied fields.
     const updates: Record<string, unknown> = {};
@@ -173,22 +199,34 @@ export async function updateApplication(req: Request, res: Response) {
     if (location !== undefined) updates.location = location?.trim() || null;
     if (work_type !== undefined) updates.work_type = work_type;
     if (notes !== undefined) updates.notes = notes?.trim() ? notes : null;
+    if (salary_min !== undefined) updates.salary_min = salary_min;
+    if (salary_max !== undefined) updates.salary_max = salary_max;
 
-
-    const { data, error } = await supabase
+    const update = supabase
         .from("applications")
         .update(updates)
         .eq("id", id)
-        .eq("user_id", user.id)
-        .select("*")
-        .maybeSingle();
-
+        .eq("user_id", user.id);
+    // Compare a partial salary change with the saved bound as part of the update.
+    const salaryFilter = salaryUpdateFilter(salary_min, salary_max);
+    if (salaryFilter) update.or(salaryFilter);
+    const { data, error } = await update.select("*").maybeSingle();
 
     if (error) {
         return res.status(400).json({ error: error.message });
     }
 
     if (!data) {
+        if (salaryFilter) {
+            const { data: ownedApplication, error: lookupError } = await supabase
+                .from("applications")
+                .select("id")
+                .eq("id", id)
+                .eq("user_id", user.id)
+                .maybeSingle();
+            if (lookupError) return res.status(400).json({ error: lookupError.message });
+            if (ownedApplication) return res.status(400).json(invalidSalaryRange);
+        }
         return res.status(404).json({ error: "Application not found" });
     }
     return res.status(200).json(data);

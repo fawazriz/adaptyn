@@ -11,6 +11,7 @@ interface Query extends PromiseLike<QueryResult> {
   update: (value: Row) => Query;
   delete: () => Query;
   eq: (key: string, value: unknown) => Query;
+  or: (condition: string) => Query;
   single: () => Promise<QueryResult>;
   maybeSingle: () => Promise<QueryResult>;
 }
@@ -45,6 +46,7 @@ function createQuery(table: TableName): Query {
   let payload: Row | null = null;
   let returning = false;
   const filters: Array<[string, unknown]> = [];
+  let matchesSalary: (row: Row) => boolean = () => true;
   let cachedResult: QueryResult | undefined;
 
   const execute = (): QueryResult => {
@@ -55,7 +57,7 @@ function createQuery(table: TableName): Query {
     }
 
     const matchingRows = database[table].filter((row) =>
-      filters.every(([key, value]) => row[key] === value),
+      filters.every(([key, value]) => row[key] === value) && matchesSalary(row),
     );
     let rows = matchingRows;
     if (operation === "insert" && payload) {
@@ -106,6 +108,17 @@ function createQuery(table: TableName): Query {
     }),
     eq: jest.fn((key: string, value: unknown) => {
       filters.push([key, value]);
+      return query;
+    }),
+    or: jest.fn((condition: string) => {
+      const match = /^(salary_min|salary_max)\.is\.null,\1\.(gte|lte)\.(\d+)$/.exec(condition);
+      if (!match) throw new Error(`Unsupported test filter: ${condition}`);
+      const [, column, operator, value] = match;
+      const bound = Number(value);
+      matchesSalary = (row) => {
+        const current = row[column];
+        return current == null || (typeof current === "number" && (operator === "gte" ? current >= bound : current <= bound));
+      };
       return query;
     }),
     single: jest.fn(() => toSingle(false)),
