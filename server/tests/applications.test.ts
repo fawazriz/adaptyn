@@ -34,13 +34,42 @@ describe("job applications", () => {
     expect(database.applications).toEqual([response.body]);
   });
 
+  it("creates a saved application with a null application date", async () => {
+    const response = await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", status: "saved", applied_date: "2026-12-05", source: "company" })
+      .expect(201);
+    expect(response.body).toMatchObject({ status: "saved", applied_date: null, source: "company", resume_version_id: null });
+    expect(database.applications).toEqual([response.body]);
+  });
+
+  it("creates an applied application without a resume and stores the exact calendar date", async () => {
+    const response = await request(app).post("/api/applications").set(asUser())
+      .send({ company: "Acme", role: "Engineer", status: "applied", applied_date: "2028-02-29" })
+      .expect(201);
+    expect(response.body).toMatchObject({ status: "applied", applied_date: "2028-02-29", resume_version_id: null });
+    expect(database.applications).toEqual([response.body]);
+  });
+
+  it.each([undefined, null, "", "2026-02-29", "2026-13-01", "2026-12-05T00:00:00Z", 123])(
+    "rejects applied applications with a missing or invalid date (%j)",
+    async (applied_date) => {
+      await request(app).post("/api/applications").set(asUser())
+        .send({ company: "Acme", role: "Engineer", status: "applied", applied_date })
+        .expect(400, { error: "Enter a valid application date." });
+      expect(mockSupabase.from).not.toHaveBeenCalled();
+      expect(database.applications).toEqual([]);
+    },
+  );
+
   it("authenticates and handles multipart PDF submissions on the same creation route", async () => {
     const pdf = Buffer.from("%PDF-1.7\n%%EOF\n");
-    const multipart = (pending: Test) => pending
+    const multipart = (pending: Test, appliedDate = "2026-12-05") => pending
       .field("requestId", "5ef314a0-2322-4404-a985-69fbc643b73a")
-      .field("application", JSON.stringify({ company: "Acme", role: "Engineer" }))
+      .field("application", JSON.stringify({ company: "Acme", role: "Engineer", status: "applied", applied_date: appliedDate }))
       .attach("resume", pdf, { filename: "resume.pdf", contentType: "application/pdf" });
     expect((await multipart(request(app).post("/api/applications"))).status).toBe(401);
+    await multipart(request(app).post("/api/applications").set(asUser()), "2026-02-30")
+      .expect(400, { error: "Enter a valid application date." });
     expect(mockAttachmentStorage.upload).not.toHaveBeenCalled();
 
     mockAttachmentStorage.upload.mockResolvedValue({ error: null });
@@ -51,6 +80,7 @@ describe("job applications", () => {
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
       user_id: "user-a", company: "Acme", resume_version_id: response.body.id,
+      status: "applied", applied_date: "2026-12-05",
       resume_attachment: { id: response.body.id, filename: "resume.pdf", size: pdf.length },
     });
   });

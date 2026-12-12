@@ -20,6 +20,12 @@ const invalidWorkType = { error: "Work type must be remote, hybrid, in_person, o
 const invalidSalary = { error: "Salaries must be non-negative integers or null" };
 const invalidSalaryRange = { error: "Minimum salary must be less than or equal to maximum salary" };
 
+function isValidAppliedDate(value: unknown): value is string {
+    if (typeof value !== "string" || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function isOptionalSalary(value: unknown): value is number | null | undefined {
     return value == null || (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2_147_483_647);
 }
@@ -123,6 +129,10 @@ export async function createApplication(req: Request, res: Response) {
     if (salary_min != null && salary_max != null && salary_min > salary_max) {
         return res.status(400).json(invalidSalaryRange);
     }
+    const applicationStatus = status || "saved";
+    if (applicationStatus === "applied" && !isValidAppliedDate(applied_date)) {
+        return res.status(400).json({ error: "Enter a valid application date." });
+    }
 
     const upload = res.locals?.resumeUpload as ResumeUpload | undefined;
     // Fill in defaults for missing application fields.
@@ -132,8 +142,8 @@ export async function createApplication(req: Request, res: Response) {
         role,
         job_url: job_url || null,
         reference_number: reference_number?.trim() || null,
-        status: status || "saved",
-        applied_date: applied_date || null,
+        status: applicationStatus,
+        applied_date: applicationStatus === "saved" ? null : applied_date || null,
         salary_min: salary_min ?? null,
         salary_max: salary_max ?? null,
         location: location?.trim() || null,

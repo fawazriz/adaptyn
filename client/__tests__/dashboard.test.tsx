@@ -90,6 +90,9 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   render(<DashboardPage />)
   fireEvent.click(await screen.findByRole("button", { name: "Add your first application" }))
   const dialog = screen.getByRole("dialog", { name: "Add application" })
+  expect(within(dialog).getByRole("button", { name: "Planning to Apply" })).toHaveAttribute("aria-pressed", "true")
+  expect(within(dialog).queryByLabelText(/Date applied/i)).toBeNull()
+  expect(within(dialog).queryByLabelText("Attach Resume (Optional)")).toBeNull()
   fireEvent.change(within(dialog).getByLabelText(/Company/), { target: { value: "Example Corp" } })
   fireEvent.change(within(dialog).getByLabelText(/Job title/), { target: { value: "Software Engineer" } })
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Location" }), { target: { value: "  Toronto, ON  " } })
@@ -102,9 +105,10 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   expect(workType).toHaveValue("")
   expect(within(workType).getByRole("option", { name: "In-person" })).toHaveValue("in_person")
   fireEvent.change(workType, { target: { value: "in_person" } })
+  fireEvent.change(within(dialog).getByLabelText("Application source"), { target: { value: "referral" } })
   const minimumSalary = within(dialog).getByRole("spinbutton", { name: "Minimum Salary (k)" })
   const maximumSalary = within(dialog).getByRole("spinbutton", { name: "Maximum Salary (k)" })
-  const addApplication = within(dialog).getByRole("button", { name: "Add application" })
+  const addApplication = within(dialog).getByRole("button", { name: "Save Application" })
   expect(minimumSalary).toHaveValue(null)
   expect(maximumSalary).toHaveValue(null)
   fireEvent.change(minimumSalary, { target: { value: "80" } })
@@ -115,14 +119,14 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   expect(addApplication).toBeEnabled()
 
   fetchMock.mockResolvedValueOnce({ ok: false })
-  fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
+  fireEvent.click(addApplication)
   expect(await within(dialog).findByRole("alert")).toHaveTextContent("Couldn’t add this application")
   expect(screen.getByText("Total applications").nextElementSibling).toHaveTextContent("0")
 
   fetchMock.mockResolvedValueOnce({
     ok: true,
     json: async () => ({
-      ...createRecord("created", "Example Corp", "applied", "2026-10-05T00:00:00Z"),
+      ...createRecord("created", "Example Corp", "saved", "2026-10-05T00:00:00Z"),
       reference_number: "00012345",
       work_type: "in_person",
       location: "Toronto, ON",
@@ -131,7 +135,7 @@ it("updates totals only after the authenticated creation request succeeds", asyn
       salary_max: 120,
     }),
   })
-  fireEvent.click(within(dialog).getByRole("button", { name: "Add application" }))
+  fireEvent.click(addApplication)
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   expect(screen.getByText("Total applications").nextElementSibling).toHaveTextContent("1")
   expect(screen.getByRole("rowheader", { name: /Example Corp/ })).toBeInTheDocument()
@@ -142,7 +146,9 @@ it("updates totals only after the authenticated creation request succeeds", asyn
   }))
   expect(JSON.parse(fetchMock.mock.lastCall?.[1].body)).toMatchObject({
     work_type: "in_person", location: "Toronto, ON", notes, salary_min: 80, salary_max: 120,
+    status: "saved", applied_date: null, source: "referral",
   })
+  expect(screen.getByText("Application saved.")).toBeVisible()
 })
 
 it.each([

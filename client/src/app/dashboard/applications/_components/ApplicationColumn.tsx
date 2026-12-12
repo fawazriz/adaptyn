@@ -48,7 +48,7 @@ export function ApplicationColumn({
       <button
         onClick={onAddClick}
         className={styles.columnAdd}
-        aria-label={`Add application to ${config.label}`}
+        aria-label={`Add application from ${config.label}`}
       >
         <IconPlus size={11} />
         Add role

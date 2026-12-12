@@ -31,6 +31,16 @@ const COLUMNS: ColumnConfig[] = [
   { id: "rejected", label: "Rejected" },
 ]
 
+const APPLICATION_SOURCES = [
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "company", label: "Company website" },
+  { value: "referral", label: "Referral" },
+  { value: "other", label: "Other" },
+] as const
+
+type ApplicationSource = typeof APPLICATION_SOURCES[number]["value"]
+type AddWorkflow = "planning" | "applied"
+
 interface ApiApplication {
   id: string
   company: string
@@ -86,7 +96,16 @@ const selectCls =
 
 // Utility to get today's date in YYYY-MM-DD format for default date values in forms
 function today() {
-  return new Date().toISOString().split("T")[0]
+  const date = new Date()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function isValidAppliedDate(value: string) {
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 // Form data structure for both adding and editing applications. This allows us to reuse the same form component for both actions.
@@ -100,7 +119,7 @@ const EMPTY_FORM = {
   salaryMax: "",
   url: "",
   notes: "",
-  dateApplied: today(),
+  dateApplied: "",
   status: "applied" as ApplicationStatus,
 }
 
@@ -144,14 +163,17 @@ function salaryValidationError({ salary_min, salary_max }: ReturnType<typeof sal
 function ApplicationForm({
   form,
   onChange,
-  dateRequired = true,
+  mode,
   salaryError,
 }: {
   form: FormState
-  dateRequired?: boolean
+  mode: AddWorkflow | "edit"
   salaryError: string
   onChange: (patch: Partial<FormState>) => void
 }) {
+  const dateRequired = mode === "applied"
+  const dateError = dateRequired && !isValidAppliedDate(form.dateApplied)
+
   return (
     <div className="space-y-4 py-1">
       {/* Company + reference number */}
@@ -265,37 +287,44 @@ function ApplicationForm({
         />
       </div>
 
-      {/* Date applied + Status */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="f-date">
-            Date applied {dateRequired && <span className="text-destructive">*</span>}
-          </Label>
-          <Input
-            id="f-date"
-            type="date"
-            value={form.dateApplied}
-            onChange={(e) => onChange({ dateApplied: e.target.value })}
-          />
+      {mode !== "planning" && (
+        <div className={mode === "edit" ? "grid grid-cols-2 gap-3" : undefined}>
+          <div className="space-y-1.5">
+            <Label htmlFor="f-date">
+              Date applied {dateRequired && <span className="text-destructive">*</span>}
+            </Label>
+            <Input
+              id="f-date"
+              type="date"
+              required={dateRequired}
+              aria-invalid={dateError || undefined}
+              aria-describedby={dateError ? "f-date-error" : undefined}
+              value={form.dateApplied}
+              onChange={(e) => onChange({ dateApplied: e.target.value })}
+            />
+            {dateError && <p id="f-date-error" role="alert" className={styles.dialogError}>Enter a valid application date.</p>}
+          </div>
+          {mode === "edit" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="f-status">
+                Status <span className="text-destructive">*</span>
+              </Label>
+              <select
+                id="f-status"
+                className={selectCls}
+                value={form.status}
+                onChange={(e) => onChange({ status: e.target.value as ApplicationStatus })}
+              >
+                {COLUMNS.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-status">
-            Status <span className="text-destructive">*</span>
-          </Label>
-          <select
-            id="f-status"
-            className={selectCls}
-            value={form.status}
-            onChange={(e) => onChange({ status: e.target.value as ApplicationStatus })}
-          >
-            {COLUMNS.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      )}
 
       <div className="space-y-1.5">
         <Label htmlFor="f-notes" className="text-muted-foreground">Notes</Label>
@@ -311,27 +340,24 @@ function ApplicationForm({
 }
 
 
-function isFormValid(form: FormState, dateRequired = true) {
-  return Boolean(form.company.trim() && form.role.trim() && (!dateRequired || form.dateApplied))
+function isFormValid(form: FormState, dateRequired = false) {
+  return Boolean(form.company.trim() && form.role.trim() && (!dateRequired || isValidAppliedDate(form.dateApplied)))
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
-// Props for the ApplicationBoard component, which manages the state and interactions for the main application board. This includes the open state of the add dialog, the default status for new applications, and callbacks for opening the add dialog from columns.
 interface Props {
   showApplications: boolean
   addOpen: boolean
-  addDefaultStatus: ApplicationStatus
   onAddOpenChange: (open: boolean) => void
-  onColumnAddClick: (status: ApplicationStatus) => void
+  onAddClick: () => void
 }
 
 export function ApplicationBoard({
   showApplications,
   addOpen,
-  addDefaultStatus,
   onAddOpenChange,
-  onColumnAddClick,
+  onAddClick,
 }: Props) {
   const [view, setView] = useState<"board" | "list">("board")
   const [applications, setApplications] = useState<Application[]>([])
@@ -339,6 +365,8 @@ export function ApplicationBoard({
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [hiddenIds, setHiddenIds] = useState<string[]>([])
   const [addForm, setAddForm] = useState<FormState>(EMPTY_FORM)
+  const [addWorkflow, setAddWorkflow] = useState<AddWorkflow>("planning")
+  const [addSource, setAddSource] = useState<ApplicationSource>("other")
   const [editingApp, setEditingApp] = useState<Application | null>(null)
   const [editForm, setEditForm] = useState<FormState>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
@@ -346,7 +374,7 @@ export function ApplicationBoard({
   const [boardError, setBoardError] = useState("")
   const [resumeSelection, setResumeSelection] = useState<ResumeSelection>()
   const [resumeError, setResumeError] = useState("")
-  const [attachmentSuccess, setAttachmentSuccess] = useState("")
+  const [addSuccess, setAddSuccess] = useState("")
   const savingRef = useRef(false)
   const dialogTrigger = useRef<HTMLElement | null>(null)
 
@@ -367,10 +395,12 @@ export function ApplicationBoard({
       setDialogError("")
       setResumeSelection(undefined)
       setResumeError("")
-      setAttachmentSuccess("")
-      setAddForm({ ...EMPTY_FORM, status: addDefaultStatus, dateApplied: today() })
+      setAddSuccess("")
+      setAddWorkflow("planning")
+      setAddSource("other")
+      setAddForm({ ...EMPTY_FORM, dateApplied: today() })
     }
-  }, [addOpen, addDefaultStatus])
+  }, [addOpen])
 
   function retry() {
     setLoadState("loading")
@@ -431,10 +461,11 @@ export function ApplicationBoard({
   }
 
   async function saveForm(form: FormState, existing?: Application) {
+    const alreadyApplied = !existing && addWorkflow === "applied"
     const { salary_min, salary_max } = salaryValues(form)
-    if (!isFormValid(form, !existing) || salaryValidationError({ salary_min, salary_max }, existing) || savingRef.current) return
+    if (!isFormValid(form, alreadyApplied) || salaryValidationError({ salary_min, salary_max }, existing) || savingRef.current) return
     setDialogError("")
-    if (!existing && resumeError) return
+    if (alreadyApplied && resumeError) return
     const result = await saveApplication({
       company: form.company.trim(),
       role: form.role.trim(),
@@ -443,17 +474,20 @@ export function ApplicationBoard({
       work_type: form.workType || null,
       job_url: form.url.trim() || null,
       notes: form.notes.trim() ? form.notes : null,
-      status: form.status,
-      applied_date: form.dateApplied || null,
+      ...(existing
+        ? { status: form.status, applied_date: form.dateApplied || null }
+        : { status: alreadyApplied ? "applied" : "saved", applied_date: alreadyApplied ? form.dateApplied : null, source: addSource }),
       ...(!existing || salary_min !== (existing.salaryMin ?? null) ? { salary_min } : {}),
       ...(!existing || salary_max !== (existing.salaryMax ?? null) ? { salary_max } : {}),
-    }, existing?.id, existing ? undefined : resumeSelection)
+    }, existing?.id, alreadyApplied ? resumeSelection : undefined)
     if (!result.saved) {
       setDialogError(result.error ?? (existing ? "Couldn’t save your changes. Try again." : "Couldn’t add this application. Try again."))
     } else if (existing) {
       setEditingApp(null)
     } else {
-      if (result.attachment) setAttachmentSuccess(`Application added with ${result.attachment.filename}.`)
+      setAddSuccess(result.attachment
+        ? `Application added with ${result.attachment.filename}.`
+        : alreadyApplied ? "Application added." : "Application saved.")
       onAddOpenChange(false)
     }
   }
@@ -494,6 +528,15 @@ export function ApplicationBoard({
     dialogTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
   }
 
+  function openAdd() {
+    if (!savingRef.current) onAddClick()
+  }
+
+  function changeAddWorkflow(workflow: AddWorkflow) {
+    setAddWorkflow(workflow)
+    setDialogError("")
+  }
+
   function restoreFocus(event: Event) {
     if (!dialogTrigger.current?.isConnected) return
     event.preventDefault()
@@ -501,6 +544,9 @@ export function ApplicationBoard({
   }
 
   const visibleApplications = applications.filter(({ id }) => !hiddenIds.includes(id))
+  const alreadyApplied = addWorkflow === "applied"
+  const addLabel = alreadyApplied ? "Add Application" : "Save Application"
+  const pendingAddLabel = alreadyApplied ? "Adding…" : "Saving…"
   const addSalaryError = salaryValidationError(salaryValues(addForm))
   const editSalaryError = salaryValidationError(salaryValues(editForm), editingApp ?? undefined)
 
@@ -516,11 +562,11 @@ export function ApplicationBoard({
                   <p>{visibleApplications.length} {visibleApplications.length === 1 ? "application" : "applications"}</p>
                 )}
               </div>
-              <button type="button" className={styles.primary} onClick={() => onColumnAddClick("applied")} disabled={loadState !== "ready" || saving}>
+              <button type="button" className={styles.primary} onClick={openAdd} disabled={loadState !== "ready" || saving}>
                 <IconPlus size={17} aria-hidden="true" /> Add application
               </button>
             </header>
-            {attachmentSuccess && <p role="status" className="mb-4 text-sm">{attachmentSuccess}</p>}
+            {addSuccess && <p role="status" className="mb-4 text-sm">{addSuccess}</p>}
             <div className={styles.viewSwitch} role="group" aria-label="Applications view">
               <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}>
                 <IconLayoutKanban size={16} aria-hidden="true" /> Kanban
@@ -544,9 +590,7 @@ export function ApplicationBoard({
                     key={column.id}
                     config={column}
                     cards={visibleApplications.filter(({ status }) => status === column.id)}
-                    onAddClick={() => {
-                      if (!savingRef.current) onColumnAddClick(column.id)
-                    }}
+                    onAddClick={openAdd}
                     onMoveNext={handleMoveNext}
                     onEdit={handleEdit}
                     onArchive={(id) => setHiddenIds((ids) => [...ids, id])}
@@ -563,10 +607,8 @@ export function ApplicationBoard({
         <DashboardOverview
           applications={applications}
           state={loadState}
-          attachmentSuccess={attachmentSuccess}
-          onAdd={() => {
-            if (!savingRef.current) onColumnAddClick("applied")
-          }}
+          addSuccess={addSuccess}
+          onAdd={openAdd}
           onReview={handleEdit}
           onRetry={retry}
         />
@@ -584,39 +626,77 @@ export function ApplicationBoard({
               <span className="text-destructive">*</span> Required.
             </DialogDescription>
           </DialogHeader>
+          <div role="group" aria-label="Application workflow" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={alreadyApplied ? "ghost" : "outline"}
+              className="h-auto min-w-0 whitespace-normal"
+              aria-pressed={!alreadyApplied}
+              disabled={saving}
+              onClick={() => changeAddWorkflow("planning")}
+            >
+              Planning to Apply
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={alreadyApplied ? "outline" : "ghost"}
+              className="h-auto min-w-0 whitespace-normal"
+              aria-pressed={alreadyApplied}
+              disabled={saving}
+              onClick={() => changeAddWorkflow("applied")}
+            >
+              Already Applied
+            </Button>
+          </div>
           <ApplicationForm
             form={addForm}
+            mode={addWorkflow}
             salaryError={addSalaryError}
             onChange={(patch) => setAddForm((f) => ({ ...f, ...patch }))}
           />
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="application-resume">Attach Resume (Optional)</Label>
-            <Input
-              id="application-resume"
-              type="file"
-              accept=".pdf,application/pdf"
-              disabled={saving}
-              aria-describedby="application-resume-help"
-              aria-invalid={Boolean(resumeError)}
-              onChange={(event) => {
-                selectResume(event.currentTarget.files?.[0])
-                event.currentTarget.value = ""
-              }}
-            />
-            <p id="application-resume-help" className="text-xs text-muted-foreground">PDF up to 5 MB.</p>
-            {resumeSelection && (
-              <p className="text-sm [overflow-wrap:anywhere]">
-                {resumeSelection.file.name} · {Math.max(1, Math.ceil(resumeSelection.file.size / 1024))} KB
-              </p>
-            )}
-            {(resumeSelection || resumeError) && (
-              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => selectResume()}>
-                Remove selection
-              </Button>
-            )}
-            {resumeError && <p role="alert" className={styles.dialogError}>{resumeError}</p>}
-            {saving && resumeSelection && <p role="status">Uploading resume and saving application…</p>}
+          <div className="space-y-1.5">
+            <Label htmlFor="f-source" className="text-muted-foreground">Application source</Label>
+            <select
+              id="f-source"
+              className={selectCls}
+              value={addSource}
+              onChange={(event) => setAddSource(event.target.value as ApplicationSource)}
+            >
+              {APPLICATION_SOURCES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
           </div>
+          {alreadyApplied && (
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="application-resume">Attach Resume (Optional)</Label>
+              <Input
+                id="application-resume"
+                type="file"
+                accept=".pdf,application/pdf"
+                disabled={saving}
+                aria-describedby="application-resume-help"
+                aria-invalid={Boolean(resumeError)}
+                onChange={(event) => {
+                  selectResume(event.currentTarget.files?.[0])
+                  event.currentTarget.value = ""
+                }}
+              />
+              <p id="application-resume-help" className="text-xs text-muted-foreground">PDF up to 5 MB.</p>
+              {resumeSelection && (
+                <p className="text-sm [overflow-wrap:anywhere]">
+                  {resumeSelection.file.name} · {Math.max(1, Math.ceil(resumeSelection.file.size / 1024))} KB
+                </p>
+              )}
+              {(resumeSelection || resumeError) && (
+                <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => selectResume()}>
+                  Remove selection
+                </Button>
+              )}
+              {resumeError && <p role="alert" className={styles.dialogError}>{resumeError}</p>}
+              {saving && resumeSelection && <p role="status">Uploading resume and saving application…</p>}
+            </div>
+          )}
           {dialogError && <p role="alert" className={styles.dialogError}>{dialogError}</p>}
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => onAddOpenChange(false)}>
@@ -624,10 +704,10 @@ export function ApplicationBoard({
             </Button>
             <Button
               onClick={() => saveForm(addForm)}
-              disabled={saving || Boolean(addSalaryError || resumeError) || !isFormValid(addForm)}
+              disabled={saving || Boolean(addSalaryError) || (alreadyApplied && Boolean(resumeError)) || !isFormValid(addForm, alreadyApplied)}
               className={styles.primary}
             >
-              {saving ? "Adding…" : "Add application"}
+              {saving ? pendingAddLabel : addLabel}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -648,7 +728,7 @@ export function ApplicationBoard({
           <ApplicationForm
             form={editForm}
             salaryError={editSalaryError}
-            dateRequired={false}
+            mode="edit"
             onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
           />
           {editingApp && <ApplicationResume key={editingApp.id} applicationId={editingApp.id} />}
@@ -661,7 +741,7 @@ export function ApplicationBoard({
               onClick={() => {
                 if (editingApp) void saveForm(editForm, editingApp)
               }}
-              disabled={saving || Boolean(editSalaryError) || !isFormValid(editForm, false)}
+              disabled={saving || Boolean(editSalaryError) || !isFormValid(editForm)}
               className={styles.primary}
             >
               {saving ? "Saving…" : "Save changes"}
