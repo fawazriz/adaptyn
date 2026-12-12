@@ -12,7 +12,7 @@ export interface Application {
   id: string
   company: string
   referenceNumber?: string
-  hasResumeAttachment?: boolean
+  resumeVersionId?: string
   role: string
   location?: string
   workType?: WorkType

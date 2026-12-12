@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import type { NextFunction, Request, Response } from "express";
 import { database, mockAttachmentBucket, mockAttachmentRpc, mockAttachmentStorage } from "./test-utils";
-import { createApplication, downloadApplicationResume } from "../src/controllers/applicationsController";
+import { createApplication, getApplicationResume } from "../src/controllers/applicationsController";
 import { getAllResumes, getResumeById, updateResume } from "../src/controllers/resumesController";
 import { MAX_RESUME_BYTES, RESUME_BUCKET } from "../src/lib/resume-attachment";
 import { parseApplicationUpload } from "../src/middleware/application-upload";
@@ -13,9 +13,9 @@ const application = { company: "Acme", role: "Engineer" };
 
 async function invoke(
   handler: (req: Request, res: Response) => Promise<unknown>,
-  options: { token?: string | null; file?: Buffer; body?: object; id?: string } = {},
+  options: { token?: string | null; file?: Buffer; body?: object; id?: string; mode?: string } = {},
 ) {
-  const { token = "token-user-a", file, body = application, id } = options;
+  const { token = "token-user-a", file, body = application, id, mode } = options;
   let request: Request;
   if (file) {
     const form = new FormData();
@@ -34,6 +34,7 @@ async function invoke(
   }
   request.cookies = token ? { "adaptyn-session": token } : {};
   request.params = { id: id ?? "" };
+  request.query = { mode };
 
   return new Promise<{ status: number; body: Record<string, unknown>; redirect?: string }>((resolve, reject) => {
     let status = 200;
@@ -148,13 +149,73 @@ it("issues a short-lived download only for the owner and keeps attachments out o
   const id = String(created.body.id);
   mockAttachmentStorage.createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://example.test/signed" }, error: null });
 
-  expect(await invoke(downloadApplicationResume, { id, token: "token-user-b" })).toMatchObject({ status: 404 });
+  expect(await invoke(getApplicationResume, { id, token: "token-user-b" })).toMatchObject({ status: 404 });
   expect(mockAttachmentStorage.createSignedUrl).not.toHaveBeenCalled();
-  expect(await invoke(downloadApplicationResume, { id })).toMatchObject({ status: 302, redirect: "https://example.test/signed" });
+  expect(await invoke(getApplicationResume, { id })).toMatchObject({ status: 302, redirect: "https://example.test/signed" });
   expect(mockAttachmentStorage.createSignedUrl).toHaveBeenCalledWith(`user-a/${id}.pdf`, 60, { download: "resume.pdf" });
   expect(await invoke(getAllResumes)).toMatchObject({ status: 200, body: [] });
   expect(await invoke(getResumeById, { id })).toMatchObject({ status: 404 });
   expect(await invoke(updateResume, { id, body: { name: "Changed" } })).toMatchObject({ status: 404 });
+});
+
+it("reads linked attachment metadata and signs the original PDF for viewing and named downloading", async () => {
+  const id = requestId;
+  const resumeId = "4db2e848-4c4a-4f66-9468-bd93981a5abe";
+  const filename = "Résumé for Acme (final).pdf";
+  database.applications.push({ id, user_id: "user-a", resume_version_id: resumeId });
+  database.resumes.push({
+    id: resumeId, user_id: "user-a",
+    content: { kind: "application-pdf-attachment", filename, size: 123, storage_key: "ignored-private-key" },
+  });
+  mockAttachmentStorage.createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://example.test/signed" }, error: null });
+
+  expect(await invoke(getApplicationResume, { id, mode: "metadata" })).toEqual({
+    status: 200, body: { attachment: { id: resumeId, filename, size: 123 } },
+  });
+  expect(mockAttachmentStorage.createSignedUrl).not.toHaveBeenCalled();
+  expect(await invoke(getApplicationResume, { id, mode: "view" }))
+    .toMatchObject({ status: 302, redirect: "https://example.test/signed" });
+  expect(mockAttachmentStorage.createSignedUrl).toHaveBeenLastCalledWith(`user-a/${resumeId}.pdf`, 60, undefined);
+  expect(await invoke(getApplicationResume, { id, mode: "download" }))
+    .toEqual({ status: 200, body: { url: "https://example.test/signed" } });
+  expect(mockAttachmentStorage.createSignedUrl).toHaveBeenLastCalledWith(`user-a/${resumeId}.pdf`, 60, { download: filename });
+  expect(database.resumes).toHaveLength(1);
+  expect(mockAttachmentRpc).not.toHaveBeenCalled();
+});
+
+it("reports an empty attachment for applications without a linked PDF", async () => {
+  database.applications.push({ id: requestId, user_id: "user-a", resume_version_id: null });
+  expect(await invoke(getApplicationResume, { id: requestId, mode: "metadata" }))
+    .toEqual({ status: 200, body: { attachment: null } });
+  expect(await invoke(getApplicationResume, { id: requestId, mode: "download" })).toMatchObject({ status: 404 });
+  expect(await invoke(getApplicationResume, { id: "invalid", mode: "view" }))
+    .toMatchObject({ status: 400, body: { error: "Invalid application ID" } });
+  expect(mockAttachmentStorage.createSignedUrl).not.toHaveBeenCalled();
+});
+
+it.each(["view", "download"])("reports a missing storage object in %s mode", async (mode) => {
+  const created = await invoke(createApplication, { file: pdf });
+  mockAttachmentStorage.createSignedUrl.mockResolvedValue({ data: null, error: { status: 400, statusCode: "NoSuchKey" } });
+  expect(await invoke(getApplicationResume, { id: String(created.body.id), mode })).toEqual({
+    status: 404, body: { error: "The attached PDF is no longer available." },
+  });
+});
+
+it("checks both ownership boundaries on every access mode", async () => {
+  const created = await invoke(createApplication, { file: pdf });
+  const id = String(created.body.id);
+  const foreignApplication = { ...database.applications[0], id: requestId, user_id: "user-b" };
+  database.applications.push(foreignApplication);
+
+  for (const mode of ["metadata", "view", "download"]) {
+    expect(await invoke(getApplicationResume, { id, mode, token: null })).toMatchObject({ status: 401 });
+    expect(await invoke(getApplicationResume, { id, mode, token: "token-user-b" })).toMatchObject({ status: 404 });
+    expect(await invoke(getApplicationResume, { id: requestId, mode, token: "token-user-b" })).toMatchObject({
+      status: mode === "metadata" ? 200 : 404,
+      body: mode === "metadata" ? { attachment: null } : { error: "Resume attachment not found" },
+    });
+  }
+  expect(mockAttachmentStorage.createSignedUrl).not.toHaveBeenCalled();
 });
 
 it("rejects a client-supplied resume ID belonging to another user", async () => {

@@ -16,7 +16,12 @@ beforeEach(() => {
   globalThis.fetch = fetchMock
   fetchMock.mockReset()
   fetchMock.mockImplementation(async (url: string) => ({
-    ok: true, json: async () => url.endsWith("/profiles") ? { full_name: "Test User" } : [],
+    ok: true,
+    json: async () => {
+      if (url.endsWith("/profiles")) return { full_name: "Test User" }
+      if (url.endsWith("/resume?mode=metadata")) return { attachment: created.resume_attachment }
+      return []
+    },
   }))
 })
 
@@ -60,8 +65,8 @@ it("replaces the selected file, uploads only on submit, and shows success with a
   complete({ ok: true, json: async () => created })
   expect(await screen.findByText(`Application added with ${file.name}.`)).toBeVisible()
   fireEvent.click(screen.getByRole("button", { name: "Engineer Acme" }))
-  expect(screen.getByRole("link", { name: "Download attached resume" }))
-    .toHaveAttribute("href", "/api/applications/created/resume")
+  expect(await screen.findByRole("link", { name: "View" }))
+    .toHaveAttribute("href", "/api/applications/created/resume?mode=view")
 })
 
 it("shows validation errors and creates without a resume after the user removes the selection", async () => {

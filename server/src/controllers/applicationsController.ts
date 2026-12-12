@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { validate as isUuid } from "uuid";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import {
     attachmentMetadata, attachmentObjectKey, RESUME_BUCKET, saveApplicationWithResume, type ResumeUpload,
@@ -173,22 +174,45 @@ export async function createApplication(req: Request, res: Response) {
     return res.status(201).json(data);
 }
 
-export async function downloadApplicationResume(req: Request, res: Response) {
+export async function getApplicationResume(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
+    const mode = req.query.mode;
+    if (typeof id !== "string" || !isUuid(id)) {
+        return res.status(400).json({ error: "Invalid application ID" });
+    }
+    if (mode !== undefined && mode !== "metadata" && mode !== "view" && mode !== "download") {
+        return res.status(400).json({ error: "Invalid resume request" });
+    }
+
     const { data: application, error: applicationError } = await supabase.from("applications")
         .select("resume_version_id").eq("id", id).eq("user_id", user.id).maybeSingle();
-    if (applicationError || !application?.resume_version_id) {
+    if (applicationError) return res.status(502).json({ error: "Couldn’t load the resume. Try again." });
+    if (!application) return res.status(404).json({ error: "Application not found" });
+
+    let attachment: ReturnType<typeof attachmentMetadata>;
+    if (application.resume_version_id) {
+        const { data: resume, error: resumeError } = await supabase.from("resumes").select("content")
+            .eq("id", application.resume_version_id).eq("user_id", user.id).maybeSingle();
+        if (resumeError) return res.status(502).json({ error: "Couldn’t load the resume. Try again." });
+        attachment = attachmentMetadata(application.resume_version_id, resume?.content);
+    }
+    if (mode === "metadata") return res.json({ attachment: attachment ?? null });
+    if (!attachment) {
         return res.status(404).json({ error: "Resume attachment not found" });
     }
-    const { data: resume, error: resumeError } = await supabase.from("resumes").select("content")
-        .eq("id", application.resume_version_id).eq("user_id", user.id).maybeSingle();
-    const attachment = !resumeError && attachmentMetadata(application.resume_version_id, resume?.content);
-    if (!attachment) return res.status(404).json({ error: "Resume attachment not found" });
 
     const { data, error } = await supabase.storage.from(RESUME_BUCKET)
-        .createSignedUrl(attachmentObjectKey(user.id, attachment.id), 60, { download: attachment.filename });
-    if (error) return res.status(502).json({ error: "Couldn’t download the resume. Try again." });
+        .createSignedUrl(
+            attachmentObjectKey(user.id, attachment.id), 60,
+            mode === "view" ? undefined : { download: attachment.filename },
+        );
+    if (error) {
+        const missing = error.status === 404 || ["404", "NoSuchKey", "NotFound"].includes(error.statusCode ?? "");
+        if (missing) return res.status(404).json({ error: "The attached PDF is no longer available." });
+        return res.status(502).json({ error: "Couldn’t access the attached PDF. Try again." });
+    }
+    if (mode === "download") return res.json({ url: data.signedUrl });
     return res.redirect(302, data.signedUrl);
 }
 

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog"
 import type { Application, ApplicationStatus, WorkType } from "@/components/dashboard/types"
 import styles from "@/components/dashboard/dashboard.module.css"
+import { ApplicationResume } from "./ApplicationResume"
 
 const STATUS_ORDER: ApplicationStatus[] = [
   "saved",
@@ -208,16 +209,7 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
             )}
           </div>
 
-          {app.hasResumeAttachment && (
-            <div className="pt-3 border-t border-border">
-              <a
-                href={`/api/applications/${encodeURIComponent(app.id)}/resume`}
-                className="text-xs text-primary hover:underline"
-              >
-                Download attached resume
-              </a>
-            </div>
-          )}
+          <ApplicationResume key={app.resumeVersionId} applicationId={app.id} resumeVersionId={app.resumeVersionId} />
 
           {/* Status tag */}
           {app.statusTag && (

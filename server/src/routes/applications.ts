@@ -3,7 +3,7 @@ import {
     getAllApplications,
     getApplicationById,
     getApplicationByCategory,
-    downloadApplicationResume,
+    getApplicationResume,
     createApplication,
     updateApplication,
     deleteApplication,
@@ -15,7 +15,7 @@ const applicationRouter = Router();
 // Connect application URLs to their handlers.
 applicationRouter.get("/", getAllApplications);
 applicationRouter.get("/:id", getApplicationById);
-applicationRouter.get("/:id/resume", downloadApplicationResume);
+applicationRouter.get("/:id/resume", getApplicationResume);
 applicationRouter.get("/category/:category", getApplicationByCategory);
 applicationRouter.post("/", parseApplicationUpload, createApplication);
 applicationRouter.put("/:id", updateApplication);

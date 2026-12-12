@@ -55,7 +55,7 @@ function toApplication(app: ApiApplication): Application {
     id: app.id,
     company: app.company,
     referenceNumber: app.reference_number ?? undefined,
-    hasResumeAttachment: app.resume_version_id === app.id,
+    resumeVersionId: app.resume_version_id ?? undefined,
     role: app.role,
     status: app.status,
     dateApplied: app.applied_date ?? "",

@@ -55,6 +55,24 @@ describe("job applications", () => {
     });
   });
 
+  it("serves attachment metadata and signed access through the authenticated resume route", async () => {
+    const id = "5ef314a0-2322-4404-a985-69fbc643b73a";
+    const filename = "Original resume.pdf";
+    database.applications.push({ ...ownApplication, id, resume_version_id: id });
+    database.resumes.push({ id, user_id: "user-a", content: { kind: "application-pdf-attachment", filename, size: 123 } });
+    mockAttachmentStorage.createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://example.test/signed" }, error: null });
+
+    const url = `/api/applications/${id}/resume`;
+    await request(app).get(url).query({ mode: "view" }).expect(401);
+    await request(app).get(url).set(asUser("token-user-b")).query({ mode: "metadata" }).expect(404);
+    await request(app).get(url).set(asUser()).query({ mode: "metadata" })
+      .expect(200, { attachment: { id, filename, size: 123 } });
+    await request(app).get(url).set(asUser()).query({ mode: "view" })
+      .expect(302).expect("Location", "https://example.test/signed");
+    await request(app).get(url).set(asUser()).query({ mode: "download" })
+      .expect("Cache-Control", "private, no-store").expect(200, { url: "https://example.test/signed" });
+  });
+
   it.each([
     ["  00012345  ", "00012345"], ["", null], ["  ", null], [null, null],
   ])("creates and retrieves a normalized reference number from %j", async (input, expected) => {
