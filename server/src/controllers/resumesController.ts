@@ -1,6 +1,7 @@
 
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
+import { isAttachmentContent, RESUME_ATTACHMENT_FILTER } from "../lib/resume-attachment";
 
 // List the signed-in user's resumes.
 export async function getAllResumes(req: Request, res: Response) {
@@ -8,7 +9,8 @@ export async function getAllResumes(req: Request, res: Response) {
     const { data, error } = await supabase
         .from("resumes")
         .select("*")
-        .eq("user_id", user.id);
+        .eq("user_id", user.id)
+        .not("content", "cs", RESUME_ATTACHMENT_FILTER);
 
     if (error) {
         return res.status(500).json({ error: error.message });
@@ -27,6 +29,7 @@ export async function getResumeById(req: Request, res: Response) {
         .select("*")
         .eq("id", id)
         .eq("user_id", user.id)
+        .not("content", "cs", RESUME_ATTACHMENT_FILTER)
         .single();
 
     if (error) {
@@ -52,6 +55,9 @@ export async function createResume(req: Request, res: Response) {
         return res.status(400).json({
             error: "Name is required",
         });
+    }
+    if (isAttachmentContent(content)) {
+        return res.status(400).json({ error: "Create PDF attachments through the application form" });
     }
 
     const resume = {
@@ -90,6 +96,10 @@ export async function updateResume(req: Request, res: Response) {
         status,
     } = req.body;
 
+    if (isAttachmentContent(content)) {
+        return res.status(400).json({ error: "PDF attachments cannot be edited" });
+    }
+
     // Build the update from fields that have a value.
     const updates: Record<string, unknown> = {};
     if (name) updates.name = name;
@@ -105,6 +115,7 @@ export async function updateResume(req: Request, res: Response) {
         .update(updates)
         .eq("id", id)
         .eq("user_id", user.id)
+        .not("content", "cs", RESUME_ATTACHMENT_FILTER)
         .select("*")
         .maybeSingle();
 
@@ -125,7 +136,8 @@ export async function deleteResume(req: Request, res: Response) {
     const { supabase, user } = req as AuthenticatedRequest;
     const { id } = req.params;
 
-    const { error } = await supabase.from("resumes").delete().eq("id", id).eq("user_id", user.id);
+    const { error } = await supabase.from("resumes").delete().eq("id", id).eq("user_id", user.id)
+        .not("content", "cs", RESUME_ATTACHMENT_FILTER);
 
     if (error) {
         return res.status(400).json({ error: error.message });
@@ -153,6 +165,7 @@ export async function compileResume(req: Request, res: Response) {
             .select("*")
             .eq("id", id)
             .eq("user_id", userId)
+            .not("content", "cs", RESUME_ATTACHMENT_FILTER)
             .single();
 
         if (error || !resume) {

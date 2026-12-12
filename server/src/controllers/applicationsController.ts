@@ -1,5 +1,8 @@
 import { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
+import {
+    attachmentMetadata, attachmentObjectKey, RESUME_BUCKET, saveApplicationWithResume, type ResumeUpload,
+} from "../lib/resume-attachment";
 
 function isOptionalString(value: unknown): value is string | null | undefined {
     return value === undefined || value === null || typeof value === "string";
@@ -96,7 +99,7 @@ export async function createApplication(req: Request, res: Response) {
         notes,
     } = req.body;
 
-    if (!company || !role) {
+    if (typeof company !== "string" || !company.trim() || typeof role !== "string" || !role.trim()) {
         return res.status(400).json({
             error: "Company and role are required",
         });
@@ -120,6 +123,7 @@ export async function createApplication(req: Request, res: Response) {
         return res.status(400).json(invalidSalaryRange);
     }
 
+    const upload = res.locals?.resumeUpload as ResumeUpload | undefined;
     // Fill in defaults for missing application fields.
     const application = {
         user_id: user.id,
@@ -134,9 +138,27 @@ export async function createApplication(req: Request, res: Response) {
         location: location?.trim() || null,
         work_type: work_type ?? null,
         source: source || "other",
-        resume_version_id: resume_version_id || null,
+        resume_version_id: upload ? null : resume_version_id || null,
         notes: notes?.trim() ? notes : null,
     };
+
+    if (upload) {
+        try {
+            const result = await saveApplicationWithResume(supabase, user.id, application, upload);
+            return res.status(result.status).json(result.body);
+        } catch {
+            return res.status(503).json({ error: "Couldn’t confirm the application was saved. Try this submission again." });
+        }
+    }
+
+    if (resume_version_id != null) {
+        if (typeof resume_version_id !== "string") {
+            return res.status(400).json({ error: "Invalid resume identifier" });
+        }
+        const { data: resume, error: resumeError } = await supabase.from("resumes").select("id")
+            .eq("id", resume_version_id).eq("user_id", user.id).maybeSingle();
+        if (resumeError || !resume) return res.status(400).json({ error: "Resume not found" });
+    }
 
     const { data, error } = await supabase
         .from("applications")
@@ -149,6 +171,25 @@ export async function createApplication(req: Request, res: Response) {
     }
 
     return res.status(201).json(data);
+}
+
+export async function downloadApplicationResume(req: Request, res: Response) {
+    const { supabase, user } = req as AuthenticatedRequest;
+    const { id } = req.params;
+    const { data: application, error: applicationError } = await supabase.from("applications")
+        .select("resume_version_id").eq("id", id).eq("user_id", user.id).maybeSingle();
+    if (applicationError || !application?.resume_version_id) {
+        return res.status(404).json({ error: "Resume attachment not found" });
+    }
+    const { data: resume, error: resumeError } = await supabase.from("resumes").select("content")
+        .eq("id", application.resume_version_id).eq("user_id", user.id).maybeSingle();
+    const attachment = !resumeError && attachmentMetadata(application.resume_version_id, resume?.content);
+    if (!attachment) return res.status(404).json({ error: "Resume attachment not found" });
+
+    const { data, error } = await supabase.storage.from(RESUME_BUCKET)
+        .createSignedUrl(attachmentObjectKey(user.id, attachment.id), 60, { download: attachment.filename });
+    if (error) return res.status(502).json({ error: "Couldn’t download the resume. Try again." });
+    return res.redirect(302, data.signedUrl);
 }
 
 // Update an application owned by the signed-in user.

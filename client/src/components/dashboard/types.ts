@@ -12,6 +12,7 @@ export interface Application {
   id: string
   company: string
   referenceNumber?: string
+  hasResumeAttachment?: boolean
   role: string
   location?: string
   workType?: WorkType

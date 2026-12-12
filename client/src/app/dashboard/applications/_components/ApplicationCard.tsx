@@ -208,6 +208,17 @@ export function ApplicationCard({ app, onMoveNext, onEdit, onArchive }: Props) {
             )}
           </div>
 
+          {app.hasResumeAttachment && (
+            <div className="pt-3 border-t border-border">
+              <a
+                href={`/api/applications/${encodeURIComponent(app.id)}/resume`}
+                className="text-xs text-primary hover:underline"
+              >
+                Download attached resume
+              </a>
+            </div>
+          )}
+
           {/* Status tag */}
           {app.statusTag && (
             <div className="pt-3 border-t border-border">

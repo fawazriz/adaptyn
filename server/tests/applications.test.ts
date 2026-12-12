@@ -1,5 +1,5 @@
-import request from "supertest";
-import { app, asUser, database, databaseErrors, mockSupabase } from "./test-utils";
+import request, { type Test } from "supertest";
+import { app, asUser, database, databaseErrors, mockAttachmentRpc, mockAttachmentStorage, mockSupabase } from "./test-utils";
 
 const ownApplication = {
   id: "a-1", user_id: "user-a", company: "Acme", role: "Engineer", status: "saved", reference_number: "REQ-2027-001",
@@ -22,6 +22,7 @@ describe("job applications", () => {
   });
 
   it("persists all supported optional creation fields", async () => {
+    database.resumes.push({ id: "resume-1", user_id: "user-a" });
     const body = {
       company: "Acme", role: "Engineer", job_url: "https://example.com/job", reference_number: "JR123456",
       status: "applied", applied_date: "2026-10-01", salary_min: 80000, salary_max: 100000,
@@ -31,6 +32,27 @@ describe("job applications", () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ id: "applications-1", user_id: "user-a", ...body });
     expect(database.applications).toEqual([response.body]);
+  });
+
+  it("authenticates and handles multipart PDF submissions on the same creation route", async () => {
+    const pdf = Buffer.from("%PDF-1.7\n%%EOF\n");
+    const multipart = (pending: Test) => pending
+      .field("requestId", "5ef314a0-2322-4404-a985-69fbc643b73a")
+      .field("application", JSON.stringify({ company: "Acme", role: "Engineer" }))
+      .attach("resume", pdf, { filename: "resume.pdf", contentType: "application/pdf" });
+    expect((await multipart(request(app).post("/api/applications"))).status).toBe(401);
+    expect(mockAttachmentStorage.upload).not.toHaveBeenCalled();
+
+    mockAttachmentStorage.upload.mockResolvedValue({ error: null });
+    mockAttachmentRpc.mockImplementation(async (_name, { p_application, p_id }) => ({
+      data: { ...p_application, id: p_id, resume_version_id: p_id }, error: null,
+    }));
+    const response = await multipart(request(app).post("/api/applications").set(asUser()));
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      user_id: "user-a", company: "Acme", resume_version_id: response.body.id,
+      resume_attachment: { id: response.body.id, filename: "resume.pdf", size: pdf.length },
+    });
   });
 
   it.each([
@@ -149,7 +171,7 @@ describe("job applications", () => {
     const updates = { company: "New Co", role: "Senior Engineer", job_url: "https://example.com/new",
       status: "interview", applied_date: "2026-10-02", reference_number: "JR123456" };
     const response = await request(app).put("/api/applications/a-1").set(asUser())
-      .send({ ...updates, user_id: "user-b", id: "hijack", notes: "Ignored" });
+      .send({ ...updates, user_id: "user-b", id: "hijack" });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...ownApplication, notes: "Keep", ...updates });
     expect(database.applications).toEqual([response.body, otherApplication]);

@@ -12,6 +12,7 @@ interface Query extends PromiseLike<QueryResult> {
   delete: () => Query;
   eq: (key: string, value: unknown) => Query;
   or: (condition: string) => Query;
+  not: (column: string, operator: string, value: string) => Query;
   single: () => Promise<QueryResult>;
   maybeSingle: () => Promise<QueryResult>;
 }
@@ -47,6 +48,7 @@ function createQuery(table: TableName): Query {
   let returning = false;
   const filters: Array<[string, unknown]> = [];
   let matchesSalary: (row: Row) => boolean = () => true;
+  let matchesContent: (row: Row) => boolean = () => true;
   let cachedResult: QueryResult | undefined;
 
   const execute = (): QueryResult => {
@@ -57,7 +59,7 @@ function createQuery(table: TableName): Query {
     }
 
     const matchingRows = database[table].filter((row) =>
-      filters.every(([key, value]) => row[key] === value) && matchesSalary(row),
+      filters.every(([key, value]) => row[key] === value) && matchesSalary(row) && matchesContent(row),
     );
     let rows = matchingRows;
     if (operation === "insert" && payload) {
@@ -121,6 +123,12 @@ function createQuery(table: TableName): Query {
       };
       return query;
     }),
+    not: jest.fn((column: string, operator: string, value: string) => {
+      if (column !== "content" || operator !== "cs") throw new Error("Unsupported test filter");
+      const { kind } = JSON.parse(value);
+      matchesContent = ({ content }) => (content as { kind?: string } | null)?.kind !== kind;
+      return query;
+    }),
     single: jest.fn(() => toSingle(false)),
     maybeSingle: jest.fn(() => toSingle(true)),
     then: (resolve, reject) => Promise.resolve(execute()).then(resolve, reject),
@@ -153,8 +161,16 @@ export const mockSupabase = {
   },
   from: jest.fn((table: TableName) => createQuery(table)),
 };
+export const mockAttachmentStorage = {
+  upload: jest.fn(),
+  remove: jest.fn(),
+  createSignedUrl: jest.fn(),
+};
+export const mockAttachmentBucket = jest.fn();
+export const mockAttachmentRpc = jest.fn();
+const authenticatedClient = { from: mockSupabase.from, storage: { from: mockAttachmentBucket }, rpc: mockAttachmentRpc };
 export const mockCreateSupabaseClient = jest.fn((token?: string) =>
-  token ? { from: mockSupabase.from } : { auth: mockSupabase.auth },
+  token ? authenticatedClient : { auth: mockSupabase.auth },
 );
 
 // Mock before importing app: no real Supabase client (or credentials) is loaded.
@@ -180,8 +196,9 @@ beforeEach(() => {
   nextId = 1;
   jest.resetAllMocks();
   mockCreateSupabaseClient.mockImplementation((token) =>
-    token ? { from: mockSupabase.from } : { auth: mockSupabase.auth },
+    token ? authenticatedClient : { auth: mockSupabase.auth },
   );
+  mockAttachmentBucket.mockReturnValue(mockAttachmentStorage);
   mockSupabase.from.mockImplementation((table) => createQuery(table));
   mockSupabase.auth.getUser.mockImplementation(getUser);
   mockSupabase.auth.signUp.mockImplementation(signUp);

@@ -36,6 +36,8 @@ interface ApiApplication {
   status: ApplicationStatus
   job_url: string | null
   reference_number: string | null
+  resume_version_id?: string | null
+  resume_attachment?: { id: string; filename: string; size: number }
   work_type: WorkType | null
   location: string | null
   applied_date: string | null
@@ -53,6 +55,7 @@ function toApplication(app: ApiApplication): Application {
     id: app.id,
     company: app.company,
     referenceNumber: app.reference_number ?? undefined,
+    hasResumeAttachment: app.resume_version_id === app.id,
     role: app.role,
     status: app.status,
     dateApplied: app.applied_date ?? "",
@@ -102,6 +105,9 @@ const EMPTY_FORM = {
 }
 
 type FormState = typeof EMPTY_FORM
+type ResumeSelection = { file: File; requestId: string }
+type SaveResult = { saved: true; attachment?: ApiApplication["resume_attachment"] } | { saved: false; error?: string }
+const maximumResumeSize = 5 * 1024 * 1024
 
 const maximumSalaryValue = 2_147_483_647
 
@@ -339,6 +345,9 @@ export function ApplicationBoard({
   const [saving, setSaving] = useState(false)
   const [dialogError, setDialogError] = useState("")
   const [boardError, setBoardError] = useState("")
+  const [resumeSelection, setResumeSelection] = useState<ResumeSelection>()
+  const [resumeError, setResumeError] = useState("")
+  const [attachmentSuccess, setAttachmentSuccess] = useState("")
   const savingRef = useRef(false)
   const dialogTrigger = useRef<HTMLElement | null>(null)
 
@@ -357,6 +366,9 @@ export function ApplicationBoard({
   useEffect(() => {
     if (addOpen) {
       setDialogError("")
+      setResumeSelection(undefined)
+      setResumeError("")
+      setAttachmentSuccess("")
       setAddForm({ ...EMPTY_FORM, status: addDefaultStatus, dateApplied: today() })
     }
   }, [addOpen, addDefaultStatus])
@@ -369,29 +381,59 @@ export function ApplicationBoard({
   async function saveApplication(
     payload: Record<string, unknown>,
     id?: string,
-  ) {
-    if (loadState !== "ready" || savingRef.current) return false
+    attachment?: ResumeSelection,
+  ): Promise<SaveResult> {
+    if (loadState !== "ready" || savingRef.current) return { saved: false }
     savingRef.current = true
     setSaving(true)
     try {
+      let body: string | FormData
+      if (attachment) {
+        const fields = new FormData()
+        fields.set("application", JSON.stringify(payload))
+        fields.set("resume", attachment.file)
+        fields.set("requestId", attachment.requestId)
+        body = fields
+      } else {
+        body = JSON.stringify(payload)
+      }
       const res = await fetch(id ? `${applicationsUrl}/${encodeURIComponent(id)}` : applicationsUrl, {
         method: id ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: attachment ? undefined : { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(payload),
+        body,
       })
 
-      if (!res.ok) return false
-      const app = toApplication(await res.json())
-      setApplications((records) => id
-        ? records.map((record) => record.id === id ? app : record)
+      if (!res.ok) {
+        if (!attachment) return { saved: false }
+        const error = await res.json().then((data) => typeof data?.error === "string" ? data.error : undefined).catch(() => undefined)
+        return { saved: false, error: error ?? (res.status === 413 ? "The PDF is too large for this server." : "Couldn’t upload the resume. Try again.") }
+      }
+      const record: ApiApplication = await res.json()
+      const app = toApplication(record)
+      setApplications((records) => records.some((item) => item.id === app.id)
+        ? records.map((item) => item.id === app.id ? app : item)
         : [...records, app])
-      return true
+      return { saved: true, attachment: record.resume_attachment }
     } catch {
-      return false
+      return { saved: false }
     } finally {
       savingRef.current = false
       setSaving(false)
+    }
+  }
+
+  function selectResume(file?: File) {
+    setResumeSelection(undefined)
+    setResumeError("")
+    setDialogError("")
+    if (!file) return
+    if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
+      setResumeError("Choose a PDF resume.")
+    } else if (!file.size || file.size > maximumResumeSize) {
+      setResumeError("Choose a nonempty PDF no larger than 5 MB.")
+    } else {
+      setResumeSelection({ file, requestId: crypto.randomUUID() })
     }
   }
 
@@ -399,7 +441,8 @@ export function ApplicationBoard({
     const { salary_min, salary_max } = salaryValues(form)
     if (!isFormValid(form, !existing) || salaryValidationError({ salary_min, salary_max }, existing) || savingRef.current) return
     setDialogError("")
-    const saved = await saveApplication({
+    if (!existing && resumeError) return
+    const result = await saveApplication({
       company: form.company.trim(),
       role: form.role.trim(),
       location: form.location.trim() || null,
@@ -411,12 +454,13 @@ export function ApplicationBoard({
       applied_date: form.dateApplied || null,
       ...(!existing || salary_min !== (existing.salaryMin ?? null) ? { salary_min } : {}),
       ...(!existing || salary_max !== (existing.salaryMax ?? null) ? { salary_max } : {}),
-    }, existing?.id)
-    if (!saved) {
-      setDialogError(existing ? "Couldn’t save your changes. Try again." : "Couldn’t add this application. Try again.")
+    }, existing?.id, existing ? undefined : resumeSelection)
+    if (!result.saved) {
+      setDialogError(result.error ?? (existing ? "Couldn’t save your changes. Try again." : "Couldn’t add this application. Try again."))
     } else if (existing) {
       setEditingApp(null)
     } else {
+      if (result.attachment) setAttachmentSuccess(`Application added with ${result.attachment.filename}.`)
       onAddOpenChange(false)
     }
   }
@@ -448,7 +492,7 @@ export function ApplicationBoard({
     if (index < 0 || !status) return
 
     setBoardError("")
-    if (!await saveApplication({ status }, id)) {
+    if (!(await saveApplication({ status }, id)).saved) {
       setBoardError("Couldn’t move this application. Try again.")
     }
   }
@@ -483,6 +527,7 @@ export function ApplicationBoard({
                 <IconPlus size={17} aria-hidden="true" /> Add application
               </button>
             </header>
+            {attachmentSuccess && <p role="status" className="mb-4 text-sm">{attachmentSuccess}</p>}
             <div className={styles.viewSwitch} role="group" aria-label="Applications view">
               <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}>
                 <IconLayoutKanban size={16} aria-hidden="true" /> Kanban
@@ -525,6 +570,7 @@ export function ApplicationBoard({
         <DashboardOverview
           applications={applications}
           state={loadState}
+          attachmentSuccess={attachmentSuccess}
           onAdd={() => {
             if (!savingRef.current) onColumnAddClick("applied")
           }}
@@ -550,6 +596,34 @@ export function ApplicationBoard({
             salaryError={addSalaryError}
             onChange={(patch) => setAddForm((f) => ({ ...f, ...patch }))}
           />
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="application-resume">Attach Resume (Optional)</Label>
+            <Input
+              id="application-resume"
+              type="file"
+              accept=".pdf,application/pdf"
+              disabled={saving}
+              aria-describedby="application-resume-help"
+              aria-invalid={Boolean(resumeError)}
+              onChange={(event) => {
+                selectResume(event.currentTarget.files?.[0])
+                event.currentTarget.value = ""
+              }}
+            />
+            <p id="application-resume-help" className="text-xs text-muted-foreground">PDF up to 5 MB.</p>
+            {resumeSelection && (
+              <p className="text-sm [overflow-wrap:anywhere]">
+                {resumeSelection.file.name} · {Math.max(1, Math.ceil(resumeSelection.file.size / 1024))} KB
+              </p>
+            )}
+            {(resumeSelection || resumeError) && (
+              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => selectResume()}>
+                Remove selection
+              </Button>
+            )}
+            {resumeError && <p role="alert" className={styles.dialogError}>{resumeError}</p>}
+            {saving && resumeSelection && <p role="status">Uploading resume and saving application…</p>}
+          </div>
           {dialogError && <p role="alert" className={styles.dialogError}>{dialogError}</p>}
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => onAddOpenChange(false)}>
@@ -557,7 +631,7 @@ export function ApplicationBoard({
             </Button>
             <Button
               onClick={() => saveForm(addForm)}
-              disabled={saving || Boolean(addSalaryError) || !isFormValid(addForm)}
+              disabled={saving || Boolean(addSalaryError || resumeError) || !isFormValid(addForm)}
               className={styles.primary}
             >
               {saving ? "Adding…" : "Add application"}
