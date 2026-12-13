@@ -58,7 +58,7 @@ Next.js proxies browser requests on `/api` to Express at `API_URL`, so the brows
 
 ### 3. Set up Supabase
 
-In your Supabase project’s SQL Editor, apply the unapplied files in [server/src/db/migrations](server/src/db/migrations) in order through `008`. Migration `006` creates the private resume attachment bucket. Migration `007` adds the database functions for managing attachments on existing applications. Migration `008` adds job descriptions and saves them when an application is created with a resume.
+In your Supabase project's SQL Editor, apply the unapplied files in [server/src/db/migrations](server/src/db/migrations) in numeric order. Migration `006` creates the private resume attachment bucket. Migration `007` adds the database functions for managing attachments on existing applications. For an existing project with those migrations applied, run [`009_create_career_profiles.sql`](server/src/db/migrations/009_create_career_profiles.sql) once to enable Career Profile in Settings.
 
 If migration `007` is already applied and the server logs `PGRST202` for a resume attachment change, run `NOTIFY pgrst, 'reload schema';` in the SQL Editor and retry.
 
@@ -77,6 +77,13 @@ npm --prefix client run dev
 ```
 
 Open Adaptyn locally. Keep Docker running while using PDF preview or export. The Express server invokes the LaTeX container during PDF generation.
+
+### Try Career Profile
+
+1. Sign in and open Settings from the profile row at the bottom of the sidebar. Collapse the sidebar and confirm the settings icon still opens it.
+2. In Career Profile, edit Personal Information and save. Add a record in any section, then edit it, reload to confirm it persisted, and delete it.
+3. Under Current Resume, select an editable resume from your library and save. Remove the selection and verify the resume is still in Resumes.
+4. Sign in with a second account and verify that the first account's profile records and reference resume are absent.
 
 ## Architecture
 

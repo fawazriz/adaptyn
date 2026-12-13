@@ -15,9 +15,9 @@ export async function fetchProfile() {
 }
 
 
-export function intiialsFromProfile(profile: { full_name: string } | null): string {
-  if (!profile) return ""
-  return profile.full_name
+export function intiialsFromProfile(profile: { full_name: string | null } | null): string {
+  if (!profile?.full_name) return ""
+  return profile.full_name.trim()
     .split(" ")
     .map((name) => name[0])
     .join("")

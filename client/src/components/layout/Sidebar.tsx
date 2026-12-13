@@ -16,7 +16,7 @@ import {
 } from "@tabler/icons-react"
 import { cn } from "@/lib/utils"
 import { Separator } from "@/components/ui/separator"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useId } from "react"
 import { fetchProfile, intiialsFromProfile } from "@/lib/profile"
 import { Profile } from "@/components/dashboard/types"
 import styles from "@/components/dashboard/dashboard.module.css"
@@ -34,23 +34,28 @@ const NAV_ITEMS = [
   { icon: IconUsersGroup, label: "Recruiters", href: "/dashboard/recruiters" },
 ] as const
 
-const BOTTOM_ITEMS = [
-  { icon: IconSettings, label: "Settings", href: "/dashboard/settings" },
-] as const
-
 interface Props {
   collapsed: boolean
   onToggle: () => void
   dashboardStyle?: boolean
+  accountProfile?: Profile | null
 }
 
-export function Sidebar({ collapsed, onToggle, dashboardStyle }: Props) {
+export function Sidebar({ collapsed, onToggle, dashboardStyle, accountProfile }: Props) {
   const pathname = usePathname()
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const profileDetailsId = useId()
+  const [loadedProfile, setProfile] = useState<Profile | null>(null)
+  const profile = accountProfile === undefined ? loadedProfile : accountProfile
+  const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/")
 
   useEffect(() => {
-    fetchProfile().then(setProfile).catch(console.error)
-  }, [])
+    if (accountProfile !== undefined) return
+    let ignore = false
+    fetchProfile().then((value) => {
+      if (!ignore) setProfile(value)
+    }).catch(console.error)
+    return () => { ignore = true }
+  }, [accountProfile])
 
   return (
     <aside
@@ -108,41 +113,31 @@ export function Sidebar({ collapsed, onToggle, dashboardStyle }: Props) {
 
       {/* Bottom section */}
       <div className={cn("shrink-0 px-2 pb-3 space-y-0.5", dashboardStyle && styles.sidebarAccount)}>
-        <Separator className="mb-2" />
-
-        {!dashboardStyle && BOTTOM_ITEMS.map(({ icon: Icon, label, href }) => {
-          const active = pathname === href
-          return (
-            <Link
-              key={label}
-              href={href}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors",
-                active
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted",
-                collapsed && "justify-center px-0 w-full"
-              )}
-              title={collapsed ? label : undefined}
-            >
-              <Icon size={15} className="shrink-0" />
-              {!collapsed && label}
-            </Link>
-          )
-        })}
-
-        {/* User row */}
-        {!collapsed && (
-          <div className="flex items-center gap-2.5 px-2.5 py-2 mt-1">
+        <Separator className={cn("mb-2", dashboardStyle && styles.sidebarAccountSeparator)} />
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          aria-describedby={collapsed ? undefined : profileDetailsId}
+          aria-current={settingsActive ? "page" : undefined}
+          title={collapsed ? "Settings" : undefined}
+          className={cn(
+            "mt-1 flex min-w-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            settingsActive && "bg-primary/10 text-primary hover:bg-primary/15",
+            collapsed && "justify-center px-0",
+            dashboardStyle && styles.sidebarProfileLink
+          )}
+        >
+          {!collapsed && <>
             <div className={cn("w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0", dashboardStyle && styles.sidebarInitials)}>
-              <span className="text-[9px] font-semibold text-primary">{intiialsFromProfile(profile)}</span>
+              <span aria-hidden="true" className="text-[9px] font-semibold text-primary">{intiialsFromProfile(profile)}</span>
             </div>
-            <div className="min-w-0 flex-1">
+            <div id={profileDetailsId} className="min-w-0 flex-1">
               <p className="text-xs font-medium text-foreground truncate">{profile?.full_name || "Profile"}</p>
-              <p className="text-[10px] text-muted-foreground truncate">{profile?.email || (dashboardStyle ? "" : "email@example.com")}</p>
+              <p className="text-[10px] text-muted-foreground truncate">{profile?.email}</p>
             </div>
-          </div>
-        )}
+          </>}
+          <IconSettings size={collapsed ? 16 : 14} className="shrink-0" aria-hidden="true" />
+        </Link>
 
         <form action="/api/auth/logout" method="post">
           <button
@@ -161,6 +156,7 @@ export function Sidebar({ collapsed, onToggle, dashboardStyle }: Props) {
 
         {/* Collapse toggle */}
         <button
+          type="button"
           onClick={onToggle}
           className={cn(
             "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full",

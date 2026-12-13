@@ -47,7 +47,8 @@ export default function LoginPage() {
         return
       }
 
-      router.push("/dashboard")
+      const from = new URLSearchParams(window.location.search).get("from")
+      router.push(from === "/settings" ? "/settings" : "/dashboard")
     } catch {
       setError("We couldn’t reach the authentication service. Check your connection and try again.")
     } finally {

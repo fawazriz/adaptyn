@@ -1,19 +1,23 @@
 import type { Express } from "express";
 
 export type Row = Record<string, unknown>;
-export type TableName = "applications" | "profiles" | "resumes";
-type Operation = "select" | "insert" | "update" | "delete";
+export type TableName = "applications" | "profiles" | "resumes" | "career_profiles"
+  | "profile_education" | "profile_experiences" | "profile_projects" | "profile_skills" | "profile_certifications";
+type Operation = "select" | "insert" | "update" | "delete" | "upsert";
 type ServiceError = { message: string } | null;
 type QueryResult = { data: Row | Row[] | null; error: ServiceError };
 interface Query extends PromiseLike<QueryResult> {
   select: (columns?: string) => Query;
   insert: (value: Row) => Query;
+  upsert: (value: Row, options: { onConflict: string }) => Query;
   update: (value: Row) => Query;
   delete: () => Query;
   eq: (key: string, value: unknown) => Query;
   or: (condition: string) => Query;
   not: (column: string, operator: string, value: string) => Query;
   contains: (column: string, value: Row) => Query;
+  order: (key: string) => Query;
+  range: (start: number, end: number) => Query;
   single: () => Promise<QueryResult>;
   maybeSingle: () => Promise<QueryResult>;
 }
@@ -36,6 +40,12 @@ export const database: Record<TableName, Row[]> = {
   applications: [],
   profiles: [],
   resumes: [],
+  career_profiles: [],
+  profile_education: [],
+  profile_experiences: [],
+  profile_projects: [],
+  profile_skills: [],
+  profile_certifications: [],
 };
 export const databaseErrors: Partial<Record<`${TableName}:${Operation}`, string>> = {};
 let nextId = 1;
@@ -47,6 +57,9 @@ function createQuery(table: TableName): Query {
   let operation: Operation = "select";
   let payload: Row | null = null;
   let returning = false;
+  let conflictKey = "id";
+  const orderKeys: string[] = [];
+  let range: [number, number] | undefined;
   const filters: Array<[string, unknown]> = [];
   let matchesSalary: (row: Row) => boolean = () => true;
   let matchesContent: (row: Row) => boolean = () => true;
@@ -66,13 +79,32 @@ function createQuery(table: TableName): Query {
     if (operation === "insert" && payload) {
       // Supabase omits undefined JSON properties when sending a mutation.
       const values = Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
-      rows = [{ id: `${table}-${nextId++}`, ...values }];
+      const sequence = nextId++;
+      const id = table.startsWith("profile_")
+        ? `00000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`
+        : `${table}-${sequence}`;
+      rows = [{ id, ...values }];
       database[table].push(...rows);
+    } else if (operation === "upsert" && payload) {
+      const values = payload;
+      const existing = database[table].find((row) => row[conflictKey] === values[conflictKey]);
+      if (existing) Object.assign(existing, values);
+      else database[table].push({ ...values });
     } else if (operation === "update" && payload) {
       matchingRows.forEach((row) => Object.assign(row, payload));
     } else if (operation === "delete") {
       database[table] = database[table].filter((row) => !matchingRows.includes(row));
     }
+    if (orderKeys.length > 0) {
+      rows.sort((first, second) => {
+        for (const key of orderKeys) {
+          const comparison = String(first[key] ?? "").localeCompare(String(second[key] ?? ""));
+          if (comparison) return comparison;
+        }
+        return 0;
+      });
+    }
+    if (range) rows = rows.slice(range[0], range[1] + 1);
     // Supabase mutations return no data unless followed by select(). Return
     // detached snapshots so response assertions cannot pass via shared objects.
     return (cachedResult = {
@@ -98,6 +130,12 @@ function createQuery(table: TableName): Query {
     insert: jest.fn((value: Row) => {
       operation = "insert";
       payload = value;
+      return query;
+    }),
+    upsert: jest.fn((value: Row, { onConflict }) => {
+      operation = "upsert";
+      payload = value;
+      conflictKey = onConflict;
       return query;
     }),
     update: jest.fn((value: Row) => {
@@ -132,6 +170,14 @@ function createQuery(table: TableName): Query {
     }),
     contains: jest.fn((column: string, value: Row) => {
       matchesContent = (row) => Object.entries(value).every(([key, expected]) => (row[column] as Row | null)?.[key] === expected);
+      return query;
+    }),
+    order: jest.fn((key: string) => {
+      orderKeys.push(key);
+      return query;
+    }),
+    range: jest.fn((start: number, end: number) => {
+      range = [start, end];
       return query;
     }),
     single: jest.fn(() => toSingle(false)),
@@ -193,9 +239,7 @@ export function asUser(token = "token-user-a") {
 
 // Reset the fake database and mocks before every test.
 beforeEach(() => {
-  database.applications = [];
-  database.profiles = [];
-  database.resumes = [];
+  for (const table of Object.keys(database) as TableName[]) database[table] = [];
   for (const key of Object.keys(databaseErrors)) {
     delete databaseErrors[key as keyof typeof databaseErrors];
   }

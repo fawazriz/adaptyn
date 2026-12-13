@@ -50,6 +50,21 @@ it("navigates after the server sets the session cookie", async () => {
   expect(document.cookie).not.toContain("adaptyn-session")
 })
 
+it("returns to Settings after signing in from a protected Settings link", async () => {
+  const originalPath = window.location.pathname + window.location.search
+  window.history.replaceState(null, "", "/login?from=%2Fsettings")
+  mockFetch.mockResolvedValueOnce({ ok: true, status: 204 })
+  try {
+    render(<LoginPage />)
+    enter("Email address", "taylor@example.com")
+    enter("Password", "example-password")
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/settings"))
+  } finally {
+    window.history.replaceState(null, "", originalPath)
+  }
+})
+
 it("announces an unconfirmed email without navigating", async () => {
   mockFetch.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ error: "Email not confirmed" }) })
   render(<LoginPage />)

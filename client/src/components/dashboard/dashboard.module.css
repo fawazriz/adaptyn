@@ -74,6 +74,11 @@
   background: var(--chalk);
 }
 
+.sidebarProfileLink[aria-current="page"] {
+  background: var(--blush);
+  color: var(--burgundy);
+}
+
 .surface {
   flex: 1;
   min-width: 0;
@@ -732,7 +737,28 @@
   }
 
   .sidebarAccount {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px 8px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .sidebarAccountSeparator {
     display: none;
+  }
+
+  .sidebarProfileLink,
+  .sidebarAccount > button,
+  .sidebarAccount form button {
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .sidebarProfileLink {
+    flex: 1;
   }
 }
 

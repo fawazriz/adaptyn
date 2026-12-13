@@ -8,6 +8,7 @@ import { requireAuth } from './middleware/auth'
 import applicationRouter from './routes/applications'
 import profilesRouter from './routes/profiles'
 import resumesRouter from './routes/resumes'
+import careerProfilesRouter from './routes/careerProfiles'
 
 // Load environment variables from .env.
 dotenv.config()
@@ -58,6 +59,7 @@ app.use('/api/auth', authRouter)
 app.use('/api/applications', requireAuth, applicationRouter)
 app.use('/api/profiles', requireAuth, profilesRouter)
 app.use('/api/resumes', requireAuth, resumesRouter)
+app.use('/api/career-profile', requireAuth, careerProfilesRouter)
 
 // Return a simple greeting at the root URL.
 app.get('/', (req, res) => {
