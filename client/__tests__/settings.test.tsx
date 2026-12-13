@@ -103,6 +103,34 @@ it("adds and edits a record, then deletes it only after confirmation", async () 
   expect(fetchMock).toHaveBeenCalledWith("/api/career-profile/skills/skill-1", expect.objectContaining({ method: "DELETE" }))
 })
 
+it("shows consecutive skill additions together without reloading the profile", async () => {
+  let nextId = 0
+  fetchMock.mockImplementation(async (path: string, options?: RequestInit) => {
+    if (path === "/api/profiles") return json(account)
+    if (path === "/api/career-profile/skills" && options?.method === "POST") {
+      return json({ id: `skill-${++nextId}`, ...JSON.parse(String(options.body)) }, 201)
+    }
+    return json(blankProfile)
+  })
+
+  render(<SettingsPage />)
+  const skills = await screen.findByRole("button", { name: "Skills" })
+  fireEvent.click(skills)
+
+  for (const name of ["TypeScript", "Python"]) {
+    fireEvent.click(screen.getByRole("button", { name: "Add skill" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText(/skill name/i), { target: { value: name } })
+    fireEvent.change(within(dialog).getByLabelText(/skill category/i), { target: { value: "Languages" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    expect(await screen.findByRole("heading", { name })).toBeVisible()
+  }
+
+  expect(skills).toHaveAttribute("aria-expanded", "true")
+  expect(screen.getByRole("heading", { name: "TypeScript" })).toBeVisible()
+  expect(fetchMock.mock.calls.filter(([path]) => path === "/api/career-profile")).toHaveLength(1)
+})
+
 it("keeps failed edits open and asks before discarding them", async () => {
   fetchMock.mockImplementation(async (path: string, options?: RequestInit) => {
     if (path === "/api/profiles") return json(account)
